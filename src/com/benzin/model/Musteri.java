@@ -1,7 +1,7 @@
 package com.benzin.model;
 
 /** Yakit karti kullanabilen musteri roludur. */
-public class Musteri extends Kullanici {
+public class Musteri extends Kullanici implements Comparable<Musteri> {
     private String kartNo;
     private String plaka;
     private String eposta;
@@ -21,6 +21,7 @@ public class Musteri extends Kullanici {
     @Override public String menuBasligi() { return "Yakit alimi ve kart bakiyesi"; }
     /** Aktif musteri yakit alabilir. */
     @Override public boolean islemYetkisiVar() { return isAktif(); }
+    @Override public int compareTo(Musteri diger) { return getAdSoyad().compareTo(diger.getAdSoyad()); }
     /** Musteri satis sayisini bir artirir. */
     public void alimEkle() { toplamAlim++; }
     /** Plakayi harf ve bosluklardan arindirip buyuk yazar. */

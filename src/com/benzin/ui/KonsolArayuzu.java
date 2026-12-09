@@ -13,6 +13,7 @@ import java.util.*;
 
 /** Musteri ve isletmeci rollerine ayrilan konsol arayuzudur. */
 public class KonsolArayuzu {
+    private static final String ISLETMECI_SIFRESI = "1905";
     private final IstasyonMerkezi merkez;
     private final Scanner klavye;
     private boolean calisiyor;
@@ -24,17 +25,16 @@ public class KonsolArayuzu {
     public void baslat() {
         calisiyor=true;
         System.out.println("\n*** " + merkez.istasyonAdi() + " ***");
-        System.out.println("Veri surumu " + merkez.getVeriSurumu() + " | Para simgesi " + merkez.getParaSimgesi());
-        System.out.println("Demo kartlar: 1001, 1002, 1003");
+        System.out.println("Veri surumu " + merkez.getVeriSurumu());
         do {
             anaMenuyuGoster();
             int secim=sayiOku("Seciminiz: ");
             switch (secim) {
                 case 1:
-                    musteriMenusu();
+                    kullaniciMenusu();
                     break;
                 case 2:
-                    isletmeciMenusu();
+                    isletmeciGirisi();
                     break;
                 case 0:
                     calisiyor=false;
@@ -50,18 +50,65 @@ public class KonsolArayuzu {
     /** Ana menude musteri ve isletmeci rollerini gosterir. */
     private void anaMenuyuGoster() {
         System.out.println("\n--- ANA MENÜ ---");
-        System.out.println("1) Müşteri");
+        System.out.println("1) Kullanıcı");
         System.out.println("2) İşletmeci");
         System.out.println("0) Çıkış");
     }
 
-    /** Musteri yakit alimi icin kart, plaka, tur ve alim bicimini alir. */
-    private void musteriMenusu() {
-        System.out.println("\n--- YAKIT ALAN MÜŞTERİ ---");
-        String kartNo=metinOku("Yakit karti numarasi: ");
-        YakitKarti kart=merkez.kartBul(kartNo);
-        if (kart==null) { System.out.println("Kart bulunamadi."); return; }
-        if (!kart.isAktif()) { System.out.println("Kart kullanima kapali."); return; }
+    /** Üye girişi veya yeni üyelik seçeneklerini gösterir. */
+    private void kullaniciMenusu() {
+        System.out.println("\n--- KULLANICI ---");
+        System.out.println("1) Üye girişi  2) Yeni üye oluştur  0) Ana menü");
+        int secim = sayiOku("Seçim: ");
+        if (secim == 1) {
+            String kullaniciNo = metinOkuMinimum("Kullanıcı numarası: ", 1);
+            String parola = sifreOku("Şifre: ");
+            UyeHesabi uye = merkez.uyeDogrula(kullaniciNo, parola);
+            if (uye == null) { System.out.println("Kullanıcı numarası veya şifre hatalı."); return; }
+            uyeMenusu(uye);
+        } else if (secim == 2) {
+            yeniUyeKaydi();
+        } else if (secim != 0) {
+            System.out.println("Geçersiz seçim.");
+        }
+    }
+
+    /** Üye kaydı alır ve oluşturulan hesaba giriş yapar. */
+    private void yeniUyeKaydi() {
+        try {
+            String ad = metinOkuMinimum("Ad: ", 1);
+            String soyad = metinOkuMinimum("Soyad: ", 1);
+            String telefon = metinOkuMinimum("Telefon numarası: ", 1);
+            String parola = sifreOku("Şifre (en az 4 karakter): ");
+            UyeHesabi uye = merkez.yeniUyeOlustur(ad, soyad, telefon, parola);
+            System.out.println("Üyelik oluşturuldu. Kullanıcı numaranız: " + uye.getKullaniciNo());
+            uyeMenusu(uye);
+        } catch (RuntimeException hata) {
+            System.out.println("Üyelik oluşturulamadı: " + hata.getMessage());
+        }
+    }
+
+    /** Üyenin bakiye yükleme ve yakıt alma işlemlerini sunar. */
+    private void uyeMenusu(UyeHesabi uye) {
+        YakitKarti kart = merkez.uyeKartiGetir(uye);
+        if (kart == null || !kart.isAktif()) { System.out.println("Üye kartı kullanılamıyor."); return; }
+        boolean menuAcik = true;
+        while (menuAcik) {
+            System.out.println("\n--- ÜYE MENÜSÜ: " + uye.getAdSoyad() + " ---");
+            System.out.println("Bakiye: " + Formatlayici.para(kart.getBakiye()));
+            System.out.println("1) Yakıt al  2) Bakiye yükle  0) Çıkış");
+            int secim = sayiOku("Seçim: ");
+            switch (secim) {
+                case 1: yakitAl(kart); break;
+                case 2: bakiyeYuklemeEkrani(kart); break;
+                case 0: menuAcik = false; break;
+                default: System.out.println("Geçersiz seçim.");
+            }
+        }
+    }
+
+    /** Plaka ve yakıt miktarını alıp araç depo kapasitesini aşmadan satış yapar. */
+    private void yakitAl(YakitKarti kart) {
         String plaka;
         try {
             plaka=merkez.plakaKontrolEt(metinOku("Araç plakası (örnek 05abh3000 veya 35RT40): "));
@@ -73,26 +120,14 @@ public class KonsolArayuzu {
         System.out.println("Kart bakiyesi: " + Formatlayici.para(kart.getBakiye()));
         System.out.println("\nGüncel yakıt türleri ve litre fiyatları:");
         fiyatlariGoster();
-        YakitTuru tur=yakitTuruSec();
+        String tur=yakitTuruSec();
         if(tur==null) return;
-        System.out.println("1) Litre miktari  2) TL miktari  3) Depoyu doldur (50 L sabit demo)");
-        int alimTuru=sayiOku("Alim secenegi: ");
         try {
-            Satis satis;
-            switch (alimTuru) {
-                case 1:
-                    satis=merkez.satisBaslat(kartNo, plaka, tur, pozitifSayiOku("Kac litre?: "));
-                    break;
-                case 2:
-                    satis=merkez.satisBaslat(kartNo, plaka, tur, pozitifSayiOku("Kac TL?: "), true);
-                    break;
-                case 3:
-                    satis=merkez.depoDoldur(kartNo, plaka, tur);
-                    break;
-                default:
-                    System.out.println("Alim secenegi 1, 2 veya 3 olmali.");
-                    return;
-            }
+            double kalanDepo = merkez.aracDeposuKalanKapasitesi(plaka);
+            System.out.println("Depoda kalan kapasite: " + Formatlayici.litre(kalanDepo)
+                    + " (araç 50 L kapasiteli ve istasyona 5 L yakıtla gelir).");
+            double miktar = pozitifSayiOku("Alınacak yakıt (litre): ");
+            Satis satis=merkez.satisBaslat(kart.getKartNo(), plaka, tur, miktar);
             fisiYazdir(satis);
             System.out.println("Yeni kart bakiyesi: " + Formatlayici.para(kart.getBakiye()));
         } catch (YetersizBakiyeException hata) {
@@ -106,14 +141,41 @@ public class KonsolArayuzu {
         }
     }
 
+    /** Üye kartına işlem başına en fazla 10.000 TL bakiye yükler. */
+    private void bakiyeYuklemeEkrani(YakitKarti kart) {
+        System.out.println("\n--- BAKİYE YÜKLEME ---");
+        System.out.println("Tek seferde en fazla 10.000 TL yükleyebilirsiniz.");
+        double tutar = pozitifSayiOku("Yüklenecek tutar (TL): ");
+        try {
+            merkez.bakiyeYukle(kart.getKartNo(), tutar);
+            System.out.println("Bakiye yüklendi. Yeni bakiye: " + Formatlayici.para(kart.getBakiye()));
+        } catch (RuntimeException hata) {
+            System.out.println("Bakiye yüklenemedi: " + hata.getMessage());
+        }
+    }
+
+    /** İşletmeci menüsünü doğru şifre girildiğinde açar. */
+    private void isletmeciGirisi() {
+        try {
+            String girilenSifre = metinOkuMinimum("İşletmeci şifresi: ", 1);
+            if (girilenSifre.equals(ISLETMECI_SIFRESI)) {
+                isletmeciMenusu();
+            } else {
+                throw new IllegalArgumentException("İşletmeci şifresi hatalı.");
+            }
+        } catch (IllegalArgumentException hata) {
+            System.out.println(hata.getMessage());
+        }
+    }
+
     /** Secilen yakit turunu enum olarak verir. */
-    private YakitTuru yakitTuruSec() {
+    private String yakitTuruSec() {
         System.out.println("Yakit turu: 1) Benzin  2) Dizel  3) LPG  0) Iptal");
         int secim=sayiOku("Secim: ");
         switch(secim) {
-            case 1: return YakitTuru.BENZIN;
-            case 2: return YakitTuru.DIZEL;
-            case 3: return YakitTuru.LPG;
+            case 1: return "BENZIN";
+            case 2: return "DIZEL";
+            case 3: return "LPG";
             case 0: return null;
             default: System.out.println("Gecersiz yakit turu."); return null;
         }
@@ -126,11 +188,10 @@ public class KonsolArayuzu {
         System.out.println("Fis no: " + satis.getIslemNo());
         System.out.println("Tarih: " + Formatlayici.tarih(satis.getTarih()));
         System.out.println("Plaka: " + satis.getPlaka());
-        System.out.println("Yakit turu: " + satis.getYakitTuru().getGorunenAd());
+        System.out.println("Yakit turu: " + satis.getYakitTuru());
         System.out.println("Miktar: " + Formatlayici.litre(satis.getLitre()));
         System.out.println("Litre fiyati: " + Formatlayici.para(satis.getLitreFiyati()));
         System.out.println("Toplam: " + Formatlayici.para(satis.getTutar()));
-        System.out.println("Para birimi simgesi: " + merkez.getParaSimgesi());
         System.out.println("================================\n");
     }
 
@@ -139,19 +200,17 @@ public class KonsolArayuzu {
         boolean menuAcik=true;
         while(menuAcik) {
             System.out.println("\n--- İSTASYON İŞLETMECİSİ ---");
-            System.out.println("Vardiya: " + merkez.getVarsayilanVardiyaSaati() + " saat");
             System.out.println("1) Satislari gor  2) Depo stoklari  3) Yakit fiyatini degistir");
-            System.out.println("4) Depoya yakit ekle  5) Rol listesi  6) Fiyatlari gor");
+            System.out.println("4) Depoya yakit ekle  5) Kullanıcıları göster");
             System.out.println("7) Satislari sirala  8) Arka plan raporu  9) Stok kontrolu");
-            System.out.println("10) Kart bakiyesi sorgula  0) Ana menu");
+            System.out.println("10) Kart bakiyesi goster  0) Ana menu");
             int secim=sayiOku("Secim: ");
             switch(secim) {
                 case 1: satisGecmisiGoster(); break;
                 case 2: stoklariGoster(); break;
                 case 3: fiyatDegistir(); break;
                 case 4: stokTeslimatiEkle(); break;
-                case 5: rolleriGoster(); break;
-                case 6: fiyatlariGoster(); break;
+                case 5: kullanicilariGoster(); break;
                 case 7: satislariSirala(); break;
                 case 8: arkaPlanRaporu(); break;
                 case 9: stokKontroluBaslat(); break;
@@ -164,7 +223,7 @@ public class KonsolArayuzu {
 
     /** Isletmecinin birim fiyatini degistirip kalici kaydeder. */
     private void fiyatDegistir() {
-        YakitTuru tur=yakitTuruSec();
+        String tur=yakitTuruSec();
         if(tur==null) return;
         try {
             merkez.fiyatGuncelle(tur, pozitifSayiOku("Yeni litre fiyati (TL): "));
@@ -174,7 +233,7 @@ public class KonsolArayuzu {
 
     /** Depoya tanker teslimatiyla stok ekler. */
     private void stokTeslimatiEkle() {
-        YakitTuru tur=yakitTuruSec();
+        String tur=yakitTuruSec();
         if(tur==null) return;
         try {
             merkez.stokEkle(tur, pozitifSayiOku("Eklenecek litre: "));
@@ -243,6 +302,17 @@ public class KonsolArayuzu {
         }
     }
 
+    /** Kayıtlı kullanıcı sayısını ve iletişim bilgilerini listeler. */
+    private void kullanicilariGoster() {
+        List<UyeHesabi> kullanicilar = merkez.uyeHesaplariniGetir();
+        System.out.println("Kayıtlı kullanıcı sayısı: " + kullanicilar.size());
+        for (UyeHesabi kullanici : kullanicilar) {
+            System.out.println("Kullanıcı no: " + kullanici.getKullaniciNo()
+                    + " | Ad soyad: " + kullanici.getAdSoyad()
+                    + " | Telefon: " + kullanici.getTelefon());
+        }
+    }
+
     /** Her iki thread olusturma yontemini calistirip tamamlanmalarini bekler. */
     private void arkaPlanRaporu() {
         RaporThread rapor=new RaporThread(merkez);
@@ -273,6 +343,9 @@ public class KonsolArayuzu {
         }
     }
 
+    /** Gizli olmayan konsol girişiyle en az dört karakterli parola alır. */
+    private String sifreOku(String mesaj) { return metinOkuMinimum(mesaj, 4); }
+
     /** Pozitif ondalik sayi okur ve gecersiz girdiyi yeniden ister. */
     private double pozitifSayiOku(String mesaj) {
         while(true) {
@@ -288,12 +361,16 @@ public class KonsolArayuzu {
 
     /** Bos olmayan metni alir. */
     private String metinOku(String mesaj) {
+        return metinOkuMinimum(mesaj, 1);
+    }
+
+    private String metinOkuMinimum(String mesaj, int minimum) {
         while(true) {
             System.out.print(mesaj);
             String metin=klavye.nextLine().trim();
             if(metin.trim().isEmpty()) { System.out.println("Bu alan bos birakilamaz."); continue; }
-            if(metin.length()>=3) return metin;
-            System.out.println("En az uc karakter girin.");
+            if(metin.length()>=minimum) return metin;
+            System.out.println("En az " + minimum + " karakter girin.");
         }
     }
 }

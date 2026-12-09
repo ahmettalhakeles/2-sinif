@@ -7,7 +7,7 @@ public class Lpg extends Yakit {
     private boolean kisUygun;
     private int pompaNo;
     /** LPG urununu varsayilan degerlerle olusturur. */
-    public Lpg(double fiyat, double stok) { super(YakitTuru.LPG, fiyat, stok, 20000); this.karisim="Propan-butan"; this.marka="Ornek"; this.kisUygun=true; this.pompaNo=3; }
+    public Lpg(double fiyat, double stok) { super("LPG", fiyat, stok, 20000); this.karisim="Propan-butan"; this.marka="Ornek"; this.kisUygun=true; this.pompaNo=3; }
     /** Urun adini verir. */ @Override public String urunAdi() { return "LPG"; }
     /** LPG karisimini kalite bilgisi olarak verir. */ @Override public String kaliteBilgisi() { return karisim; }
     /** LPG icin en dusuk alim miktarini verir. */ @Override public double minimumSatisLitresi() { return 0.1; }

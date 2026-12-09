@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 5448)
+Total output lines: 427
+
 package com.benzin.service;
 
 import com.benzin.exception.StokYetersizException;
@@ -16,29 +19,30 @@ import java.util.*;
 public final class IstasyonMerkezi {
     public static final String ISTASYON_ADI = "Anadolu Yakit Istasyonu";
     public static final double DEMO_DEPO_KAPASITESI = 50.0;
+    public static final double ISTASYONA_GELIS_YAKITI = 5.0;
+    public static final double MAKSIMUM_BAKIYE_YUKLEME = 10_000.0;
     private static long SIRADAKI_ISLEM = 1;
-    private static final Map<YakitTuru, String> DOSYA_ETIKETLERI = new EnumMap<>(YakitTuru.class);
+    private static final Map<String, String> DOSYA_ETIKETLERI = new HashMap<>();
     private static IstasyonMerkezi instance;
 
     static {
-        DOSYA_ETIKETLERI.put(YakitTuru.BENZIN, "BENZIN");
-        DOSYA_ETIKETLERI.put(YakitTuru.DIZEL, "DIZEL");
-        DOSYA_ETIKETLERI.put(YakitTuru.LPG, "LPG");
+        DOSYA_ETIKETLERI.put("BENZIN", "BENZIN");
+        DOSYA_ETIKETLERI.put("DIZEL", "DIZEL");
+        DOSYA_ETIKETLERI.put("LPG", "LPG");
     }
 
     private final Map<String, YakitKarti> kartlar = new HashMap<>();
+    private final Map<String, UyeHesabi> uyeler = new HashMap<>();
     private final Set<YakitKarti> benzersizKartlar = new HashSet<>();
-    private final Map<YakitTuru, Yakit> yakitlar = new EnumMap<>(YakitTuru.class);
+    private final Map<String, Yakit> yakitlar = new HashMap<>();
     private final List<Satis> satislar = new ArrayList<>();
     private final LinkedList<String> sonHareketler = new LinkedList<>();
     private final Map<String, List<Satis>> plakaSatislari = new TreeMap<>();
     private final TreeMap<String, Integer> gunlukSatisAdedi = new TreeMap<>();
     private final GenericDepo<Islem> islemDeposu = new GenericDepo<>();
-    private final String[] veriDosyalari = {"data" + File.separator + "kartlar.csv", "data" + File.separator + "yakitlar.csv", "data" + File.separator + "satislar.csv"};
+    private final String[] veriDosyalari = {"data" + File.separator + "kartlar.csv", "data" + File.separator + "yakitlar.csv", "data" + File.separator + "satislar.csv", "data" + File.separator + "uyeler.csv"};
     private final double[][] aylikOzet = new double[3][2];
     private long toplamSatisSayisi;
-    private float yuvarlamaDuzeltmesi;
-    private char paraSimgesi = '₺';
     private short varsayilanVardiyaSaati = 8;
     private byte veriSurumu = 1;
     private boolean verilerYuklendi;
@@ -56,9 +60,9 @@ public final class IstasyonMerkezi {
 
     /** Varsayilan uc yakit turunu ve baslangic stoklarini kurar. */
     private void ornekYakitlariKur() {
-        yakitlar.put(YakitTuru.BENZIN, new Benzin(42.5, 12000));
-        yakitlar.put(YakitTuru.DIZEL, new Dizel(41.2, 15000));
-        yakitlar.put(YakitTuru.LPG, new Lpg(21.75, 8000));
+        yakitlar.put("BENZIN", new Benzin(42.5, 12000));
+        yakitlar.put("DIZEL", new Dizel(41.2, 15000));
+        yakitlar.put("LPG", new Lpg(21.75, 8000));
     }
 
     /** Kart ve yakit verilerini goreli dosyalardan yukler; ilk calismada ornekleri yazar. */
@@ -85,7 +89,7 @@ public final class IstasyonMerkezi {
                 String[] alan = satir.split(";", -1);
                 if (alan.length < 3) continue;
                 try {
-                    YakitTuru tur = YakitTuru.metindenBul(alan[0]);
+                    String tur = yakitAdiBul(alan[0]);
                     Yakit yakit = yakitlar.get(tur);
                     yakit.setLitreFiyati(Double.parseDouble(alan[1]));
                     yakit.setStokLitresi(Double.parseDouble(alan[2]));
@@ -93,6 +97,7 @@ public final class IstasyonMerkezi {
                     System.out.println("Bir yakit satiri atlandi: " + hata.getMessage());
                 }
             }
+            uyeleriYukle();
             satislariYukle();
             verilerYuklendi = true;
         } catch (IOException hata) {
@@ -120,7 +125,7 @@ public final class IstasyonMerkezi {
             if (alan.length < 7) continue;
             try {
                 Date tarih = new Date(Long.parseLong(alan[1]));
-                Satis satis = new Satis(alan[0], tarih, alan[2], YakitTuru.metindenBul(alan[3]),
+                Satis satis = new Satis(alan[0], tarih, alan[2], yakitAdiBul(alan[3]),
                         Double.parseDouble(alan[4]), Double.parseDouble(alan[5]), alan[6]);
                 satislar.add(satis);
                 satisIndeksle(satis);
@@ -132,35 +137,96 @@ public final class IstasyonMerkezi {
         }
     }
 
-    /** Kart numarasina gore karti bulur. */
-    public synchronized YakitKarti kartBul(String kartNo) { return kartlar.get(kartNo); }
-    /** Tum kartlari kopya liste olarak verir. */
-    public synchronized List<YakitKarti> kartlariGetir() { return new ArrayList<>(kartlar.values()); }
-    /** Yakit turune gore urun bulur. */
-    public synchronized Yakit yakitBul(YakitTuru tur) { return yakitlar.get(tur); }
-    /** Yakit adi veya koduyla yakit arar. */
-    public synchronized Yakit yakitBul(String ad) { return yakitBul(YakitTuru.metindenBul(ad)); }
-    /** Yakitlari arayuzden degistirilemeyen bir kopya liste olarak verir. */
-    public synchronized List<Yakit> yakitlariGetir() { return new ArrayList<>(yakitlar.values()); }
-    /** Satis kayitlarini kopya liste olarak verir. */
-    public synchronized List<Satis> satislariGetir() { return new ArrayList<>(satislar); }
-    /** Isletmeci arayuzunun goruntuleyecegi isim ve rol orneklerini polimorfik verir. */
-    public synchronized List<Kullanici> kullanicilariGetir() {
-        List<Kullanici> kisiler = new ArrayList<>();
-        kisiler.add(new BireyselMusteri("M-01", "Demo Musteri", "000", "1001", "34 ABC 123"));
-        kisiler.add(new Musteri("M-02", "Ornek Musteri", "111", true, "1002", "06 DEF 456", "demo@ornek.com", 0));
-        kisiler.add(new Isletmeci("I-01", "Istasyon Isletmecisi", "222", "IST-01"));
-        return kisiler;
+    private String yakitAdiBul(String ad) {
+        if (ad == null) return "";
+        String sonuc = ad.trim().toUpperCase(Locale.ROOT);
+        if (sonuc.equals("BENZIN") || sonuc.equals("BENZİN")) return "BENZIN";
+        if (sonuc.equals("DIZEL") || sonuc.equals("DİZEL")) return "DIZEL";
+        if (sonuc.equals("LPG")) return "LPG";
+        throw new IllegalArgumentException("Yakit turu bulunamadi: " + ad);
     }
 
-    /** Yaklasik tutari litre miktarina cevirir. */
-    public double litreHesapla(double tutar, double litreFiyati) {
-        if (tutar <= 0 || litreFiyati <= 0) throw new IllegalArgumentException("Tutar ve fiyat pozitif olmali.");
+    private int yakitIndeksi(String tur) {
+        if (tur.equals("BENZIN")) return 0;
+        if (tur.equals("DIZEL")) return 1;
+        return 2;
+    }
+
+    /** Kart numarasina gore karti bulur. */
+    public synchronized YakitKarti kartBul(String kartNo) { return kartlar.get(kartNo); }
+    /** Yeni üye ve sıfır bakiyeli kart oluşturup hesabı kalıcı olarak kaydeder. */
+    public synchronized UyeHesabi yeniUyeOlustur(String ad, String soyad, String telefon, String parola) {
+        String adSoyad = zorunluUyeAlani(ad, "Ad") + " " + zorunluUyeAlani(soyad, "Soyad");
+        String temizTelefon = zorunluUyeAlani(telefon, "Telefon numarası");
+        if (zorunluUyeAlani(parola, "Şifre").length() < 4) {
+            throw new IllegalArgumentException("Şifre en az 4 karakter olmalı.");
+        }
+        String uyeNo = yeniKartNumarasi();
+        UyeHesabi uye = UyeHesabi.yeni(uyeNo, adSoyad, temizTelefon, parola);
+        YakitKarti kart = new YakitKarti(uyeNo, adSoyad, 0.0);
+        uyeler.put(uyeNo, uye);
+        kartlar.put(uyeNo, kart);
+        benzersizKartlar.add(kart);
+        kaydetmeyeCalis();
+        return uye;
+    }
+
+    /** Üye numarası ve parolasını doğrular. */
+    public synchronized UyeHesabi uyeDogrula(String kullaniciNo, String parola) {
+        if (kullaniciNo == null) return null;
+        UyeHesabi uye = uyeler.get(kullaniciNo.trim());
+        return uye != null && uye.parolaDogruMu(parola) ? uye : null;
+    }
+
+    /** Üyenin yakıt kartını verir. */
+    public synchronized YakitKarti uyeKartiGetir(UyeHesabi uye) {
+        if (uye == null) return null;
+        return kartBul(uye.getKullaniciNo());
+    }
+
+    /** Üye kartına tek işlemde en fazla 10.000 TL bakiye yükler. */
+    public synchronized void bakiyeYukle(String kartNo, double tutar) {
+        if (!Double.isFinite(tutar) || tutar <= 0 || tutar > MAKSIMUM_BAKIYE_YUKLEME) {
+            throw new IllegalArgumentException("Yükleme tutarı 0 TL'den büyük ve en fazla 10.000 TL olmalı.");
+        }
+        YakitKarti kart = kartBul(kartNo);
+        if (kart == null) throw new IllegalArgumentException("Üye kartı bulunamadı.");
+        kart.bakiyeYukle(tutar);
+        kaydetmeyeCalis();
+    }
+
+    private void uyeleriYukle() throws IOException {
+        for (String satir : DosyaYardimcisi.satirlariOku(veriDosyalari[3])) {
+            String[] alan = satir.split(";", -1);
+            if (alan.length < 4 || alan[0].trim().isEmpty()) continue;
+            try {
+                uyeler.put(alan[0], UyeHesabi.kayittan(alan[0], alan[1], alan[2], alan[3]));
+            } catch (RuntimeException hata) {
+                System.out.println("Bir üye kaydı atlandı: " + hata.getMessage());
+            }
+        }
+    }
+
+    private String yeniKartNumarasi() {
+        long enBuyuk = 1000;
+        for (String kartNo : kartlar.keySet()) {
+            try { enBuyuk = Math.max(enBuyuk, Long.parseLong(kartNo)); }
+            catch (NumberFormatException hata) { /* Sayısal olmayan eski kart numaraları sıra hesabına katılmaz. */ }
+        }
+        String yeniNo = Long.toString(enBuyuk + 1);
+        while (kartlar.containsKey(yeniNo)) yeniNo = Long.toString(Long.parseLong(yeniNo) + 1);
+        return yeniNo;
+    }
+
+    private static String zorunluUyeAlani(String deger, String alan) {
+        if (deger == null || deger.trim().isEmpty() || deger.contains(";")) {
+            throw new IllegalArgumentException(alan + " boş olamaz veya noktalı virgül içeremez.");
+    …448 tokens truncated…new IllegalArgumentException("Tutar ve fiyat pozitif olmali.");
         return Math.floor((tutar / litreFiyati) * 100.0) / 100.0;
     }
 
     /** Plaka, tur ve litre istegiyle satis yapar. */
-    public synchronized Satis satisBaslat(String kartNo, String plaka, YakitTuru tur, double litre)
+    public synchronized Satis satisBaslat(String kartNo, String plaka, String tur, double litre)
             throws StokYetersizException {
         YakitKarti kart = kartBul(kartNo);
         Yakit yakit = yakitBul(tur);
@@ -168,7 +234,9 @@ public final class IstasyonMerkezi {
         if (yakit == null || !yakit.isSatista()) throw new IllegalArgumentException("Secilen yakit su an satista degil.");
         String temizPlaka = plakaKontrolEt(plaka);
         if (!Double.isFinite(litre) || litre <= 0) throw new IllegalArgumentException("Litre miktari pozitif olmali.");
-        if (yakit.getStokLitresi() < litre) throw new StokYetersizException("Depoda yeterli " + tur.getGorunenAd() + " yok.");
+        double kalanDepo = aracDeposuKalanKapasitesi(temizPlaka);
+        if (litre > kalanDepo) throw new IllegalArgumentException("Araç deposunda yalnızca " + kalanDepo + " litre yer kaldı.");
+        if (yakit.getStokLitresi() < litre) throw new StokYetersizException("Depoda yeterli " + tur + " yok.");
         double fiyat = yakit.getLitreFiyati();
         double toplam = paraYuvarla(litre * fiyat);
         if (kart.bakiyeGetir() < toplam) throw new YetersizBakiyeException("Yetersiz bakiye. Gerekli: " + toplam + " TL, mevcut: " + kart.getBakiye() + " TL.");
@@ -179,7 +247,6 @@ public final class IstasyonMerkezi {
         odemeAraci.odemeYap(toplam);
         kartlar.replace(kartNo, kart);
         stokAraci.stokDus(litre);
-        yuvarlamaDuzeltmesi += (float) Math.abs(toplam - (litre * fiyat));
         Satis satis = new Satis("S" + SIRADAKI_ISLEM++, new Date(), temizPlaka, tur, litre, fiyat, kartNo);
         satislar.add(satis);
         satisIndeksle(satis);
@@ -192,7 +259,7 @@ public final class IstasyonMerkezi {
     }
 
     /** TL miktariyla satis yapar ve litreyi hesaplar. */
-    public synchronized Satis satisBaslat(String kartNo, String plaka, YakitTuru tur, double miktarTl, boolean tlIle)
+    public synchronized Satis satisBaslat(String kartNo, String plaka, String tur, double miktarTl, boolean tlIle)
             throws StokYetersizException {
         if (!tlIle) throw new IllegalArgumentException("Bu secenek TL miktariyla alim icindir.");
         Yakit yakit = yakitBul(tur);
@@ -201,7 +268,7 @@ public final class IstasyonMerkezi {
     }
 
     /** Sabit 50 litrelik bos depo varsayimiyla tam depo satisi yapar. */
-    public synchronized Satis depoDoldur(String kartNo, String plaka, YakitTuru tur) throws StokYetersizException {
+    public synchronized Satis depoDoldur(String kartNo, String plaka, String tur) throws StokYetersizException {
         return satisBaslat(kartNo, plaka, tur, DEMO_DEPO_KAPASITESI);
     }
 
@@ -225,12 +292,12 @@ public final class IstasyonMerkezi {
         plakaKayitlari.add(satis);
         String gun = new SimpleDateFormat("yyyy-MM-dd").format(satis.getTarih());
         gunlukSatisAdedi.put(gun, gunlukSatisAdedi.getOrDefault(gun, 0) + 1);
-        aylikOzet[satis.getYakitTuru().ordinal()][0] += satis.getLitre();
-        aylikOzet[satis.getYakitTuru().ordinal()][1] += satis.getTutar();
+        aylikOzet[yakitIndeksi(satis.getYakitTuru())][0] += satis.getLitre();
+        aylikOzet[yakitIndeksi(satis.getYakitTuru())][1] += satis.getTutar();
     }
 
     /** Isletmecinin yakit fiyatini gunceller ve kalici dosyaya kaydeder. */
-    public synchronized void fiyatGuncelle(YakitTuru tur, double yeniFiyat) {
+    public synchronized void fiyatGuncelle(String tur, double yeniFiyat) {
         Yakit yakit = yakitBul(tur);
         if (yakit == null) throw new IllegalArgumentException("Yakit turu bulunamadi.");
         yakit.setLitreFiyati(yeniFiyat);
@@ -238,7 +305,7 @@ public final class IstasyonMerkezi {
     }
 
     /** Isletmecinin yakit deposuna yeni teslimat ekler. */
-    public synchronized void stokEkle(YakitTuru tur, double litre) {
+    public synchronized void stokEkle(String tur, double litre) {
         Yakit yakit = yakitBul(tur);
         if (yakit == null) throw new IllegalArgumentException("Yakit turu bulunamadi.");
         yakit.stokEkle(litre);
@@ -306,6 +373,10 @@ public final class IstasyonMerkezi {
         try {
             List<String> kartSatirlari = new ArrayList<>();
             for (YakitKarti kart : kartlar.values()) kartSatirlari.add(kart.getKartNo()+";"+kart.getKartSahibi()+";"+kart.getBakiye()+";"+kart.isAktif());
+            List<String> uyeSatirlari = new ArrayList<>();
+            for (UyeHesabi uye : uyeler.values()) {
+                uyeSatirlari.add(uye.getKullaniciNo()+";"+uye.getAdSoyad()+";"+uye.getTelefon()+";"+uye.getParola());
+            }
             List<String> yakitSatirlari = new ArrayList<>();
             for (Yakit yakit : yakitlar.values()) yakitSatirlari.add(DOSYA_ETIKETLERI.get(yakit.getTur())+";"+yakit.getLitreFiyati()+";"+yakit.getStokLitresi());
             List<String> satisSatirlari = new ArrayList<>();
@@ -313,22 +384,18 @@ public final class IstasyonMerkezi {
             DosyaYardimcisi.satirlariYaz(veriDosyalari[0], kartSatirlari);
             DosyaYardimcisi.satirlariYaz(veriDosyalari[1], yakitSatirlari);
             DosyaYardimcisi.satirlariYaz(veriDosyalari[2], satisSatirlari);
+            DosyaYardimcisi.satirlariYaz(veriDosyalari[3], uyeSatirlari);
         } catch (IOException | SecurityException hata) {
             System.out.println("Veriler dosyaya kaydedilemedi: " + hata.getMessage());
-        } finally {
-            yuvarlamaDuzeltmesi = (float) (yuvarlamaDuzeltmesi + 0.0);
         }
     }
 
     /** Para miktarini iki ondaliga yuvarlar. */ public static double paraYuvarla(double miktar) { return Math.round(miktar * 100.0) / 100.0; }
     /** Satin alinabilecek litre miktarini farkli tipte argumanlarla hesaplar. */
-    public double satisTahmini(double tl, YakitTuru tur) { return litreHesapla(tl, yakitBul(tur).getLitreFiyati()); }
-    /** Litre tahminini yakit adi metninden bulup hesaplar. */
-    public double satisTahmini(double tl, String turAdi) { return satisTahmini(tl, YakitTuru.metindenBul(turAdi)); }
+    public double satisTahmini(double tl, String tur) { return litreHesapla(tl, yakitBul(tur).getLitreFiyati()); }
     /** Kayitli toplam satis sayisini verir. */ public synchronized long getToplamSatisSayisi() { return toplamSatisSayisi; }
     /** Son islem numaralarini sirali LinkedList'ten kopyalar. */ public synchronized List<String> sonHareketleriGetir() { return new ArrayList<>(sonHareketler); }
     /** Sabit istasyon adini verir. */ public String istasyonAdi() { return ISTASYON_ADI; }
     /** Verinin ilk surum numarasini verir. */ public byte getVeriSurumu() { return veriSurumu; }
-    /** Para birimi simgesini verir. */ public char getParaSimgesi() { return paraSimgesi; }
     /** Bir vardiyanin standart saat sayisini verir. */ public short getVarsayilanVardiyaSaati() { return varsayilanVardiyaSaati; }
 }

@@ -1,5 +1,6 @@
 package com.benzin.model;
 
+import com.benzin.util.Formatlayici;
 import java.util.Date;
 
 /** Istasyon finans hareketlerinin ortak alanlarini tutan soyut sinif. */
@@ -13,6 +14,7 @@ public abstract class Islem implements Comparable<Islem> {
         this.islemNo=no; this.tarih=tarih; this.tutar=tutar; this.aciklama=aciklama;
     }
     /** Islem turu aciklamasini verir. */ public abstract String islemTuru();
+    /** Alt sinifin islem aciklamasini verir. */ public abstract String islemAciklamasi();
     /** Islem numarasini verir. */ public String getIslemNo() { return islemNo; }
     /** Islem numarasini gunceller. */ public void setIslemNo(String no) { this.islemNo=no; }
     /** Tarihi verir. */ public Date getTarih() { return tarih; }
@@ -22,5 +24,5 @@ public abstract class Islem implements Comparable<Islem> {
     /** Aciklamayi verir. */ public String getAciklama() { return aciklama; }
     /** Aciklamayi gunceller. */ public void setAciklama(String aciklama) { this.aciklama=aciklama; }
     /** Islemleri tarihe gore dogal siralar. */ @Override public int compareTo(Islem diger) { return tarih.compareTo(diger.tarih); }
-    /** Islem bilgilerini verir. */ @Override public String toString() { return islemNo + " " + tarih + " " + islemTuru() + " " + tutar + " TL"; }
+    /** Islem bilgilerini Türkçe tarih biçimiyle verir. */ @Override public String toString() { return islemNo + " " + Formatlayici.tarih(tarih) + " " + islemTuru() + " " + tutar + " TL"; }
 }

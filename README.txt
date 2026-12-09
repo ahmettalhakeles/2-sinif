@@ -1,4 +1,4 @@
-2.sınıf — Benzin İstasyonu Yakıt Kartı Sistemi
+2. sinif - Benzin Istasyonu Yakit Karti Sistemi
 
 Gereksinimler
 - Java JDK 17 veya daha yeni bir surum
@@ -8,33 +8,32 @@ IntelliJ IDEA ile acma
 1. IntelliJ IDEA'da File > Open secin.
 2. Bu klasoru secin: java proje
 3. Project SDK olarak JDK 17 veya ustunu secin.
-4. src klasorunu Sources Root olarak isaretleyin (IntelliJ cogunlukla otomatik tanir).
-5. src/com/benzin/app/Main.java dosyasini acip main metodunu calistirin.
+4. src klasorunu Sources Root olarak isaretleyin.
+5. src/com/benzin/app/Main.java dosyasindaki main metodunu calistirin.
 
 Terminalden calistirma
-Proje kokunde terminal acip su komutlari calistirin:
+Proje kokunde su komutlari calistirin:
   javac --release 17 -encoding UTF-8 -d out $(find src -name "*.java")
   java -cp out com.benzin.app.Main
 
-Program calisirken calisma dizininin proje kok klasoru olmasi gerekir. Kalici
-veriler data/ altindaki kartlar.csv, yakitlar.csv ve satislar.csv dosyalarinda
-tutulur. Ilk acilista dosyalar yoksa ornek kart ve yakit verileri olusturulur.
+Program calisirken proje kok klasorunde baslatilmalidir. Kalici veriler data/
+altindaki kartlar.csv, yakitlar.csv, satislar.csv ve uyeler.csv dosyalarindadir.
+Ilk acilista ornek kartlar ve yakitlar olusturulur. Yeni kullanici kaydi
+olusturulabilir; her uyeye otomatik numara ve sifir bakiyeli kart verilir.
+Parolalar bu ders projesinde duz metin olarak saklanir; gercek sistemlerde
+bu yontem kullanilmamalidir.
 
-Ornek yakit karti: 1001
-Ornek yakit karti: 1002
-Ornek yakit karti: 1003
+Ornek arac deposu en fazla 50 litredir. Arac istasyona 5 litre yakitla gelir,
+bu nedenle bir seferde en fazla 45 litre alabilir. Kabul edilen plaka ornekleri
+05abh3000 ve 35RT40 bicimindedir. Bakiye yukleme ust siniri 10.000 TL'dir.
 
-Ana menu Musteri ve Isletmeci olarak ikiye ayrilir. Musteri kart numarasini ve
-plakasini girer; plaka bosluklu girilse de bosluksuz hale getirilip buyuk harfe
-cevrilir. Kabul edilen plaka ornekleri 05abh3000 ve 35RT40 bicimindedir.
+Isletmeci giris sifresi 1905'tir. Isletmeci menusu satislari, stoklari,
+fiyatlari ve kayitli kullanicilari gosterir; ayrica yakit fiyati ve stogu
+degistirebilir, satislari siralayabilir ve basit thread orneklerini calistirir.
+Menude 6 numarali secenek bulunmaz.
 
-Uygulamada yakit alimi, bakiye ve stok kontrolu, fis yazdirma, isletmeci fiyat
-ve stok goruntuleme, fiyat guncelleme, satis raporlama ve dosyaya kaydetme
-islevleri bulunur. Depoyu doldur secenegi 50 litrelik ve bos kabul edilen demo
-arac deposunu kullanir.
-
-IstasyonMerkezi Singleton yapisindadir. Satis metodu synchronized oldugu icin
-ayni karta veya yakit stokuna es zamanli erisimde bakiye ve stok tutarliligi
-korunur; bu kilit olmasaydi iki satis ayni bakiyeyi veya stok miktarini
-eszamanli kullanip fazla satis olusturabilirdi. Main uygulama giris sinifi,
-Formatlayici ise yalnizca statik yardimci metotlar saglayan final siniftir.
+Projede siniflar ve nesneler, encapsulation, kalitim, abstract siniflar,
+interface, polymorphism, Comparable, generic sinif, koleksiyonlar, exception,
+dosya okuma/yazma ve temel thread ornekleri vardir. IstasyonMerkezi Singleton
+yapisindadir. Main uygulama giris sinifi, Formatlayici tarih ve tutarlari
+ekrana uygun yazan yardimci siniftir.

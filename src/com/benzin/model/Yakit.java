@@ -4,14 +4,14 @@ import com.benzin.exception.GecersizKayitException;
 
 /** Yakit turlerinin ortak fiyat ve stok bilgilerini tutan soyut sinif. */
 public abstract class Yakit implements StokTakipEdilebilir {
-    private YakitTuru tur;
+    private String tur;
     private double litreFiyati;
     private double stokLitresi;
     private double depoKapasitesi;
     private boolean satista;
 
     /** Yakit turu, fiyat ve stok bilgilerini kurar. */
-    protected Yakit(YakitTuru tur, double fiyat, double stok, double depoKapasitesi) {
+    protected Yakit(String tur, double fiyat, double stok, double depoKapasitesi) {
         this.tur = tur;
         setLitreFiyati(fiyat);
         setStokLitresi(stok);
@@ -26,9 +26,9 @@ public abstract class Yakit implements StokTakipEdilebilir {
     public abstract double minimumSatisLitresi();
     /** Ayni paket icindeki urun siniflarina temel stok metnini verir. */
     String temelStokBilgisi() { return getLitreFiyati() + " TL/L, stok " + getStokLitresi() + " L"; }
-    /** Yakit turunu verir. */ public YakitTuru getTur() { return tur; }
-    /** Yakit turunu gunceller. */ public void setTur(YakitTuru tur) {
-        if (tur == null) throw new GecersizKayitException("Yakit turu bos olamaz.");
+    /** Yakit turunu verir. */ public String getTur() { return tur; }
+    /** Yakit turunu gunceller. */ public void setTur(String tur) {
+        if (tur == null || tur.trim().isEmpty()) throw new GecersizKayitException("Yakit turu bos olamaz.");
         this.tur = tur;
     }
     /** Litre fiyatini verir. */ public double getLitreFiyati() { return litreFiyati; }

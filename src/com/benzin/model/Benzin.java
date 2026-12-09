@@ -7,7 +7,7 @@ public class Benzin extends Yakit implements Comparable<Benzin> {
     private boolean katkili;
     private int pompaNo;
     /** Benzin urununu varsayilan degerlerle olusturur. */
-    public Benzin(double fiyat, double stok) { super(YakitTuru.BENZIN, fiyat, stok, 30000); this.oktan="95"; this.marka="Ornek"; this.katkili=false; this.pompaNo=1; }
+    public Benzin(double fiyat, double stok) { super("BENZIN", fiyat, stok, 30000); this.oktan="95"; this.marka="Ornek"; this.katkili=false; this.pompaNo=1; }
     /** Urun adini verir. */ @Override public String urunAdi() { return "Benzin"; }
     /** Benzin nesnelerini litre fiyatina gore karsilastirir. */ @Override public int compareTo(Benzin diger) { return Double.compare(getLitreFiyati(), diger.getLitreFiyati()); }
     /** Benzin oktanini kalite bilgisi olarak verir. */ @Override public String kaliteBilgisi() { return oktan + " oktan"; }

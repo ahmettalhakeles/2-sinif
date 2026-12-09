@@ -7,7 +7,7 @@ public class Dizel extends Yakit {
     private boolean dusukKukurt;
     private int pompaNo;
     /** Dizel urununu varsayilan degerlerle olusturur. */
-    public Dizel(double fiyat, double stok) { super(YakitTuru.DIZEL, fiyat, stok, 30000); this.mevsim="Tum sezon"; this.marka="Ornek"; this.dusukKukurt=true; this.pompaNo=2; }
+    public Dizel(double fiyat, double stok) { super("DIZEL", fiyat, stok, 30000); this.mevsim="Tum sezon"; this.marka="Ornek"; this.dusukKukurt=true; this.pompaNo=2; }
     /** Urun adini verir. */@Override public String urunAdi() { return "Dizel"; }
     /** Dizelin mevsim ve kukurt bilgisini verir. */ @Override public String kaliteBilgisi() { return mevsim + (dusukKukurt ? ", dusuk kukurt" : ""); }
     /** Dizel icin en dusuk alim miktarini verir. */ @Override public double minimumSatisLitresi() { return 0.1; }
