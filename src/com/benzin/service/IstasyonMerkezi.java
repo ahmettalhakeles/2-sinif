@@ -231,17 +231,10 @@ public final class IstasyonMerkezi {
     public synchronized List<Satis> satislariGetir() { return new ArrayList<>(satislar); }
     /** Kayıtlı üye hesaplarını kopya liste olarak verir. */
     public synchronized List<UyeHesabi> uyeHesaplariniGetir() { return new ArrayList<>(uyeler.values()); }
-    /** Aracın depodaki mevcut yakıtına göre alabileceği litre miktarını verir. */
+    /** Aracin 5 litre yakitla geldigi varsayimiyla alabilecegi miktari verir. */
     public synchronized double aracDeposuKalanKapasitesi(String plaka) {
-        String temizPlaka = plakaKontrolEt(plaka);
-        double alinanYakit = 0;
-        List<Satis> aracSatislari = plakaSatislari.get(temizPlaka);
-        if (aracSatislari != null) {
-            for (Satis satis : aracSatislari) {
-                alinanYakit += satis.getLitre();
-            }
-        }
-        return Math.max(0, DEMO_DEPO_KAPASITESI - ISTASYONA_GELIS_YAKITI - alinanYakit);
+        plakaKontrolEt(plaka);
+        return DEMO_DEPO_KAPASITESI - ISTASYONA_GELIS_YAKITI;
     }
     /** Isletmeci arayuzunun goruntuleyecegi isim ve rol orneklerini polimorfik verir. */
     public synchronized List<Kullanici> kullanicilariGetir() {
