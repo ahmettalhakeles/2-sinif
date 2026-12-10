@@ -29,7 +29,7 @@ bu nedenle bir seferde en fazla 45 litre alabilir. Kabul edilen plaka ornekleri
 
 Isletmeci giris sifresi 1905'tir. Isletmeci menusu satislari, stoklari,
 fiyatlari ve kayitli kullanicilari gosterir; ayrica yakit fiyati ve stogu
-degistirebilir, satislari siralayabilir ve basit thread orneklerini calistirir.
+degistirebilir, satislari siralayabilir ve arka plan raporunu calistirir.
 Menude 6 numarali secenek bulunmaz.
 
 Projede siniflar ve nesneler, encapsulation, kalitim, abstract siniflar,

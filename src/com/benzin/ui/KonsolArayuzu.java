@@ -5,7 +5,6 @@ import com.benzin.exception.YetersizBakiyeException;
 import com.benzin.model.*;
 import com.benzin.service.IstasyonMerkezi;
 import com.benzin.service.RaporThread;
-import com.benzin.service.StokIzleyici;
 import com.benzin.util.Formatlayici;
 import com.benzin.util.GenericDepo;
 
@@ -202,7 +201,7 @@ public class KonsolArayuzu {
             System.out.println("\n--- İSTASYON İŞLETMECİSİ ---");
             System.out.println("1) Satislari gor  2) Depo stoklari  3) Yakit fiyatini degistir");
             System.out.println("4) Depoya yakit ekle  5) Kullanıcıları göster");
-            System.out.println("7) Satislari sirala  8) Arka plan raporu  9) Stok kontrolu");
+            System.out.println("7) Satislari sirala  8) Arka plan raporu");
             System.out.println("10) Kart bakiyesi goster  0) Ana menu");
             int secim=sayiOku("Secim: ");
             switch(secim) {
@@ -213,7 +212,6 @@ public class KonsolArayuzu {
                 case 5: kullanicilariGoster(); break;
                 case 7: satislariSirala(); break;
                 case 8: arkaPlanRaporu(); break;
-                case 9: stokKontroluBaslat(); break;
                 case 10: kartBakiyesiGoster(); break;
                 case 0: menuAcik=false; break;
                 default: System.out.println("Gecersiz secim.");
@@ -313,23 +311,13 @@ public class KonsolArayuzu {
         }
     }
 
-    /** Her iki thread olusturma yontemini calistirip tamamlanmalarini bekler. */
+    /** Arka plan raporunu baska bir Thread ile calistirip tamamlanmasini bekler. */
     private void arkaPlanRaporu() {
         RaporThread rapor=new RaporThread(merkez);
-        Thread stokThread=new Thread(new StokIzleyici(merkez, 2), "stok-izleyici");
         rapor.start();
-        stokThread.start();
-        try { rapor.join(); stokThread.join(); }
+        try { rapor.join(); }
         catch (InterruptedException hata) { Thread.currentThread().interrupt(); System.out.println("Rapor bekleme kesildi."); }
-        System.out.println("Thread'ler tamamlandi.");
-    }
-
-    /** Runnable ile stok kontrolunu baslatir ve bitmesini bekler. */
-    private void stokKontroluBaslat() {
-        Thread thread=new Thread(new StokIzleyici(merkez, 3));
-        thread.start();
-        try { thread.join(); }
-        catch (InterruptedException hata) { Thread.currentThread().interrupt(); System.out.println("Stok kontrolu bekleme kesildi."); }
+        System.out.println("Rapor thread'i tamamlandi.");
     }
 
     /** Konsoldan sayi okur; sayisal olmayan girdiyi yeniden ister. */
