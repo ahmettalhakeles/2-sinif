@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 5448)
-Total output lines: 427
-
 package com.benzin.service;
 
 import com.benzin.exception.StokYetersizException;
@@ -221,7 +218,43 @@ public final class IstasyonMerkezi {
     private static String zorunluUyeAlani(String deger, String alan) {
         if (deger == null || deger.trim().isEmpty() || deger.contains(";")) {
             throw new IllegalArgumentException(alan + " boş olamaz veya noktalı virgül içeremez.");
-    …448 tokens truncated…new IllegalArgumentException("Tutar ve fiyat pozitif olmali.");
+        }
+        return deger.trim();
+    }
+    /** Tum kartlari kopya liste olarak verir. */
+    public synchronized List<YakitKarti> kartlariGetir() { return new ArrayList<>(kartlar.values()); }
+    /** Yakit turune gore urun bulur. */
+    public synchronized Yakit yakitBul(String tur) { return yakitlar.get(yakitAdiBul(tur)); }
+    /** Yakitlari arayuzden degistirilemeyen bir kopya liste olarak verir. */
+    public synchronized List<Yakit> yakitlariGetir() { return new ArrayList<>(yakitlar.values()); }
+    /** Satis kayitlarini kopya liste olarak verir. */
+    public synchronized List<Satis> satislariGetir() { return new ArrayList<>(satislar); }
+    /** Kayıtlı üye hesaplarını kopya liste olarak verir. */
+    public synchronized List<UyeHesabi> uyeHesaplariniGetir() { return new ArrayList<>(uyeler.values()); }
+    /** Aracın depodaki mevcut yakıtına göre alabileceği litre miktarını verir. */
+    public synchronized double aracDeposuKalanKapasitesi(String plaka) {
+        String temizPlaka = plakaKontrolEt(plaka);
+        double alinanYakit = 0;
+        List<Satis> aracSatislari = plakaSatislari.get(temizPlaka);
+        if (aracSatislari != null) {
+            for (Satis satis : aracSatislari) {
+                alinanYakit += satis.getLitre();
+            }
+        }
+        return Math.max(0, DEMO_DEPO_KAPASITESI - ISTASYONA_GELIS_YAKITI - alinanYakit);
+    }
+    /** Isletmeci arayuzunun goruntuleyecegi isim ve rol orneklerini polimorfik verir. */
+    public synchronized List<Kullanici> kullanicilariGetir() {
+        List<Kullanici> kisiler = new ArrayList<>();
+        kisiler.add(new BireyselMusteri("M-01", "Demo Musteri", "000", "1001", "34 ABC 123"));
+        kisiler.add(new Musteri("M-02", "Ornek Musteri", "111", true, "1002", "06 DEF 456", "demo@ornek.com", 0));
+        kisiler.add(new Isletmeci("I-01", "Istasyon Isletmecisi", "222", "IST-01"));
+        return kisiler;
+    }
+
+    /** Yaklasik tutari litre miktarina cevirir. */
+    public double litreHesapla(double tutar, double litreFiyati) {
+        if (tutar <= 0 || litreFiyati <= 0) throw new IllegalArgumentException("Tutar ve fiyat pozitif olmali.");
         return Math.floor((tutar / litreFiyati) * 100.0) / 100.0;
     }
 
@@ -267,9 +300,10 @@ public final class IstasyonMerkezi {
         return satisBaslat(kartNo, plaka, tur, litreHesapla(miktarTl, yakit.getLitreFiyati()));
     }
 
-    /** Sabit 50 litrelik bos depo varsayimiyla tam depo satisi yapar. */
+    /** Arac deposunda kalan boslugu dolduracak kadar yakit satar. */
     public synchronized Satis depoDoldur(String kartNo, String plaka, String tur) throws StokYetersizException {
-        return satisBaslat(kartNo, plaka, tur, DEMO_DEPO_KAPASITESI);
+        double kalanKapasite = aracDeposuKalanKapasitesi(plaka);
+        return satisBaslat(kartNo, plaka, tur, kalanKapasite);
     }
 
     /** Plakayi bosluksuz buyuk harfe cevirir ve il kodunu kontrol eder. */
