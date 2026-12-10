@@ -22,8 +22,6 @@ public abstract class Yakit implements StokTakipEdilebilir {
     public abstract String urunAdi();
     /** Yakit urununun kalite bilgisini alt siniftan alir. */
     public abstract String kaliteBilgisi();
-    /** Bir alimda izin verilen en kucuk litreyi verir. */
-    public abstract double minimumSatisLitresi();
     /** Ayni paket icindeki urun siniflarina temel stok metnini verir. */
     String temelStokBilgisi() { return getLitreFiyati() + " TL/L, stok " + getStokLitresi() + " L"; }
     /** Yakit turunu verir. */ public String getTur() { return tur; }

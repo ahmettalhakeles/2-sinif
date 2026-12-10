@@ -10,7 +10,6 @@ public class Dizel extends Yakit {
     public Dizel(double fiyat, double stok) { super("DIZEL", fiyat, stok, 30000); this.mevsim="Tum sezon"; this.marka="Ornek"; this.dusukKukurt=true; this.pompaNo=2; }
     /** Urun adini verir. */@Override public String urunAdi() { return "Dizel"; }
     /** Dizelin mevsim ve kukurt bilgisini verir. */ @Override public String kaliteBilgisi() { return mevsim + (dusukKukurt ? ", dusuk kukurt" : ""); }
-    /** Dizel icin en dusuk alim miktarini verir. */ @Override public double minimumSatisLitresi() { return 0.1; }
     /** Mevsim bilgisini verir. */ public String getMevsim() { return mevsim; }
     /** Mevsim bilgisini gunceller. */ public void setMevsim(String m) { this.mevsim=m; }
     /** Marka bilgisini verir. */ public String getMarka() { return marka; }

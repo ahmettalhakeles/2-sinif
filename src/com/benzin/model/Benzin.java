@@ -11,7 +11,6 @@ public class Benzin extends Yakit implements Comparable<Benzin> {
     /** Urun adini verir. */ @Override public String urunAdi() { return "Benzin"; }
     /** Benzin nesnelerini litre fiyatina gore karsilastirir. */ @Override public int compareTo(Benzin diger) { return Double.compare(getLitreFiyati(), diger.getLitreFiyati()); }
     /** Benzin oktanini kalite bilgisi olarak verir. */ @Override public String kaliteBilgisi() { return oktan + " oktan"; }
-    /** Benzin icin en dusuk alim miktarini verir. */ @Override public double minimumSatisLitresi() { return 0.1; }
     /** Oktan bilgisini verir. */ public String getOktan() { return oktan; }
     /** Oktan bilgisini gunceller. */ public void setOktan(String oktan) { if (oktan == null) throw new IllegalArgumentException("Oktan bos olamaz."); this.oktan=oktan; }
     /** Marka bilgisini verir. */ public String getMarka() { return marka; }
