@@ -8,7 +8,6 @@ public abstract class Yakit implements StokTakipEdilebilir {
     private double litreFiyati;
     private double stokLitresi;
     private double depoKapasitesi;
-    private boolean satista;
 
     /** Yakit turu, fiyat ve stok bilgilerini kurar. */
     protected Yakit(String tur, double fiyat, double stok, double depoKapasitesi) {
@@ -16,12 +15,9 @@ public abstract class Yakit implements StokTakipEdilebilir {
         setLitreFiyati(fiyat);
         setStokLitresi(stok);
         this.depoKapasitesi = depoKapasitesi;
-        this.satista = true;
     }
     /** Turun ekranda gorunecek adini verir. */
     public abstract String urunAdi();
-    /** Yakit urununun kalite bilgisini alt siniftan alir. */
-    public abstract String kaliteBilgisi();
     /** Ayni paket icindeki urun siniflarina temel stok metnini verir. */
     String temelStokBilgisi() { return getLitreFiyati() + " TL/L, stok " + getStokLitresi() + " L"; }
     /** Yakit turunu verir. */ public String getTur() { return tur; }
@@ -44,8 +40,6 @@ public abstract class Yakit implements StokTakipEdilebilir {
         if (kapasite <= 0) throw new GecersizKayitException("Depo kapasitesi pozitif olmali.");
         this.depoKapasitesi = kapasite;
     }
-    /** Satis durumunu verir. */ public boolean isSatista() { return satista; }
-    /** Satis durumunu gunceller. */ public void setSatista(boolean satista) { this.satista = satista; }
     /** Stoktan guvenli bicimde litre dusurur. */ @Override public void stokDus(double litre) {
         if (litre <= 0 || litre > stokLitresi) throw new GecersizKayitException("Stok dusum miktari gecersiz.");
         stokLitresi -= litre;

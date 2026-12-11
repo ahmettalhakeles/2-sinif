@@ -30,7 +30,6 @@ public final class IstasyonMerkezi {
 
     private final Map<String, YakitKarti> kartlar = new HashMap<>();
     private final Map<String, UyeHesabi> uyeler = new HashMap<>();
-    private final Set<YakitKarti> benzersizKartlar = new HashSet<>();
     private final Map<String, Yakit> yakitlar = new HashMap<>();
     private final List<Satis> satislar = new ArrayList<>();
     private final LinkedList<String> sonHareketler = new LinkedList<>();
@@ -69,12 +68,10 @@ public final class IstasyonMerkezi {
             List<String> kartSatirlari = DosyaYardimcisi.satirlariOku(veriDosyalari[0]);
             for (String satir : kartSatirlari) {
                 String[] alan = satir.split(";", -1);
-                if (alan.length < 4 || alan[0].trim().isEmpty()) continue;
+                if (alan.length < 3 || alan[0].trim().isEmpty()) continue;
                 try {
-                    YakitKarti kart = new YakitKarti(alan[0], alan[1], Double.valueOf(alan[2]),
-                            Boolean.valueOf(alan[3]), new Date());
+                    YakitKarti kart = new YakitKarti(alan[0], alan[1], Double.valueOf(alan[2]));
                     kartlar.put(kart.getKartNo(), kart);
-                    benzersizKartlar.add(kart);
                 } catch (RuntimeException hata) {
                     System.out.println("Bir kart satiri atlandi: " + hata.getMessage());
                 }
@@ -109,9 +106,8 @@ public final class IstasyonMerkezi {
     private void ornekKartlariKur() {
         String[][] ornekler = {{"1001", "Ayse Yilmaz", "5000"}, {"1002", "Mehmet Demir", "2500"}, {"1003", "Deniz Kaya", "250"}};
         for (String[] satir : ornekler) {
-            YakitKarti kart = new YakitKarti(satir[0], satir[1], Double.parseDouble(satir[2]), true, new Date());
+            YakitKarti kart = new YakitKarti(satir[0], satir[1], Double.parseDouble(satir[2]));
             kartlar.put(kart.getKartNo(), kart);
-            benzersizKartlar.add(kart);
         }
     }
 
@@ -163,7 +159,6 @@ public final class IstasyonMerkezi {
         YakitKarti kart = new YakitKarti(uyeNo, adSoyad, 0.0);
         uyeler.put(uyeNo, uye);
         kartlar.put(uyeNo, kart);
-        benzersizKartlar.add(kart);
         kaydetmeyeCalis();
         return uye;
     }
@@ -236,15 +231,6 @@ public final class IstasyonMerkezi {
         plakaKontrolEt(plaka);
         return DEMO_DEPO_KAPASITESI - ISTASYONA_GELIS_YAKITI;
     }
-    /** Isletmeci arayuzunun goruntuleyecegi isim ve rol orneklerini polimorfik verir. */
-    public synchronized List<Kullanici> kullanicilariGetir() {
-        List<Kullanici> kisiler = new ArrayList<>();
-        kisiler.add(new BireyselMusteri("M-01", "Demo Musteri", "000", "1001", "34 ABC 123"));
-        kisiler.add(new Musteri("M-02", "Ornek Musteri", "111", true, "1002", "06 DEF 456", "demo@ornek.com", 0));
-        kisiler.add(new Isletmeci("I-01", "Istasyon Isletmecisi", "222", "IST-01"));
-        return kisiler;
-    }
-
     /** Yaklasik tutari litre miktarina cevirir. */
     public double litreHesapla(double tutar, double litreFiyati) {
         if (tutar <= 0 || litreFiyati <= 0) throw new IllegalArgumentException("Tutar ve fiyat pozitif olmali.");
@@ -257,7 +243,7 @@ public final class IstasyonMerkezi {
         YakitKarti kart = kartBul(kartNo);
         Yakit yakit = yakitBul(tur);
         if (kart == null) throw new IllegalArgumentException("Bu kart numarasi kayitli degil.");
-        if (yakit == null || !yakit.isSatista()) throw new IllegalArgumentException("Secilen yakit su an satista degil.");
+        if (yakit == null) throw new IllegalArgumentException("Yakit turu bulunamadi.");
         String temizPlaka = plakaKontrolEt(plaka);
         if (!Double.isFinite(litre) || litre <= 0) throw new IllegalArgumentException("Litre miktari pozitif olmali.");
         double kalanDepo = aracDeposuKalanKapasitesi(temizPlaka);
@@ -399,7 +385,7 @@ public final class IstasyonMerkezi {
     public synchronized void kaydetmeyeCalis() {
         try {
             List<String> kartSatirlari = new ArrayList<>();
-            for (YakitKarti kart : kartlar.values()) kartSatirlari.add(kart.getKartNo()+";"+kart.getKartSahibi()+";"+kart.getBakiye()+";"+kart.isAktif());
+            for (YakitKarti kart : kartlar.values()) kartSatirlari.add(kart.getKartNo()+";"+kart.getKartSahibi()+";"+kart.getBakiye());
             List<String> uyeSatirlari = new ArrayList<>();
             for (UyeHesabi uye : uyeler.values()) {
                 uyeSatirlari.add(uye.getKullaniciNo()+";"+uye.getAdSoyad()+";"+uye.getTelefon()+";"+uye.getParola());

@@ -90,7 +90,7 @@ public class KonsolArayuzu {
     /** Üyenin bakiye yükleme ve yakıt alma işlemlerini sunar. */
     private void uyeMenusu(UyeHesabi uye) {
         YakitKarti kart = merkez.uyeKartiGetir(uye);
-        if (kart == null || !kart.isAktif()) { System.out.println("Üye kartı kullanılamıyor."); return; }
+        if (kart == null) { System.out.println("Üye kartı bulunamadı."); return; }
         boolean menuAcik = true;
         while (menuAcik) {
             System.out.println("\n--- ÜYE MENÜSÜ: " + uye.getAdSoyad() + " ---");
@@ -283,21 +283,6 @@ public class KonsolArayuzu {
         for(Satis satis:sirali) System.out.println(satis);
         if(!sirali.isEmpty()) System.out.println("Son kayit: " + GenericDepo.enBuyuk(sirali));
         System.out.println("Tek/cift satis grubu: " + (merkez.getToplamSatisSayisi()%2==0 ? "cift" : "tek"));
-    }
-
-    /** Kullanici rollerini tek bir ust sinif listesinde polimorfik gosterir. */
-    private void rolleriGoster() {
-        List<Kullanici> kullanicilar=merkez.kullanicilariGetir();
-        for(Kullanici kullanici:kullanicilar) {
-            System.out.println(kullanici.temelBilgi());
-            if(kullanici instanceof Musteri) {
-                Musteri musteri=(Musteri) kullanici;
-                System.out.println("  Kart: " + musteri.getKartNo() + " | Plaka: " + musteri.getPlaka());
-            } else if(kullanici instanceof Isletmeci) {
-                Isletmeci isletmeci=(Isletmeci) kullanici;
-                System.out.println("  Istasyon kodu: " + isletmeci.getIstasyonKodu());
-            }
-        }
     }
 
     /** Kayıtlı kullanıcı sayısını ve iletişim bilgilerini listeler. */

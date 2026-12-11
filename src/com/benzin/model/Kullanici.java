@@ -7,29 +7,17 @@ public abstract class Kullanici {
     private String kullaniciNo;
     private String adSoyad;
     private String telefon;
-    private boolean aktif;
 
     /** Temel kullanici alanlarini olusturur. */
-    public Kullanici(String kullaniciNo, String adSoyad, String telefon, boolean aktif) {
+    public Kullanici(String kullaniciNo, String adSoyad, String telefon) {
         setKullaniciNo(kullaniciNo);
         setAdSoyad(adSoyad);
         setTelefon(telefon);
-        this.aktif = aktif;
     }
-
-    /** Rol adini alt siniflardan alir. */
-    public abstract String rolAdi();
-    /** Menu basligini alt siniftan alir. */
-    public abstract String menuBasligi();
-    /** Verilen islem icin rol yetkisini alt siniftan alir. */
-    public abstract boolean islemYetkisiVar();
-
-    /** Alt siniflarin rol ciktisina kullanici numarasini ekler. */
-    protected String rolEtiketi(String rol) { return "[" + kullaniciNo + "] " + rol; }
 
     /** Kullanici bilgilerini kisa metin olarak verir. */
     public String temelBilgi() {
-        return kullaniciNo + " - " + adSoyad + " (" + rolAdi() + ")";
+        return kullaniciNo + " - " + adSoyad;
     }
 
     /** Kayit numarasini dogrulayip gunceller. */
@@ -53,12 +41,7 @@ public abstract class Kullanici {
     }
     /** Telefonu verir. */
     public String getTelefon() { return telefon; }
-    /** Aktiflik durumunu verir. */
-    public boolean isAktif() { return aktif; }
-    /** Aktiflik durumunu gunceller. */
-    public void setAktif(boolean aktif) { this.aktif = aktif; }
-
-    /** Alt sinifin rolunu da iceren kullanici satiri verir. */
+    /** Kullanici numarasi, adi ve telefonunu verir. */
     @Override
-    public String toString() { return temelBilgi() + ", Telefon: " + telefon + ", Aktif: " + aktif; }
+    public String toString() { return temelBilgi() + ", Telefon: " + telefon; }
 }
