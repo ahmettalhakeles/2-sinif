@@ -4,13 +4,12 @@ import com.benzin.exception.StokYetersizException;
 import com.benzin.exception.YetersizBakiyeException;
 import com.benzin.model.*;
 import com.benzin.service.IstasyonMerkezi;
-import com.benzin.service.RaporThread;
 import com.benzin.util.Formatlayici;
 import com.benzin.util.GenericDepo;
 
 import java.util.*;
 
-/** Musteri ve isletmeci rollerine ayrilan konsol arayuzudur. */
+/** Uye ve istasyon yonetimi icin konsol arayuzudur. */
 public class KonsolArayuzu {
     private static final String ISLETMECI_SIFRESI = "1905";
     private final IstasyonMerkezi merkez;
@@ -24,7 +23,6 @@ public class KonsolArayuzu {
     public void baslat() {
         calisiyor=true;
         System.out.println("\n*** " + merkez.istasyonAdi() + " ***");
-        System.out.println("Veri surumu " + merkez.getVeriSurumu());
         do {
             anaMenuyuGoster();
             int secim=sayiOku("Seciminiz: ");
@@ -42,8 +40,7 @@ public class KonsolArayuzu {
                     System.out.println("1, 2 veya 0 secin.");
             }
         } while (calisiyor);
-        merkez.kaydetmeyeCalis();
-        System.out.println("Program kapatildi. Veriler kaydedildi.");
+        System.out.println("Program kapatildi. Veriler SQL Server'da saklanıyor.");
     }
 
     /** Ana menude musteri ve isletmeci rollerini gosterir. */
@@ -194,15 +191,14 @@ public class KonsolArayuzu {
         System.out.println("================================\n");
     }
 
-    /** Isletmeci menusu ile satis, stok, fiyat ve teslimat islevlerini sunar. */
+    /** Istasyon menusu ile satis, stok, fiyat ve teslimat islevlerini sunar. */
     private void isletmeciMenusu() {
         boolean menuAcik=true;
         while(menuAcik) {
             System.out.println("\n--- İSTASYON İŞLETMECİSİ ---");
             System.out.println("1) Satislari gor  2) Depo stoklari  3) Yakit fiyatini degistir");
             System.out.println("4) Depoya yakit ekle  5) Kullanıcıları göster");
-            System.out.println("7) Satislari sirala  8) Arka plan raporu");
-            System.out.println("10) Kart bakiyesi goster  0) Ana menu");
+            System.out.println("6) Satislari sirala  7) Kart bakiyesi goster  0) Ana menu");
             int secim=sayiOku("Secim: ");
             switch(secim) {
                 case 1: satisGecmisiGoster(); break;
@@ -210,9 +206,8 @@ public class KonsolArayuzu {
                 case 3: fiyatDegistir(); break;
                 case 4: stokTeslimatiEkle(); break;
                 case 5: kullanicilariGoster(); break;
-                case 7: satislariSirala(); break;
-                case 8: arkaPlanRaporu(); break;
-                case 10: kartBakiyesiGoster(); break;
+                case 6: satislariSirala(); break;
+                case 7: kartBakiyesiGoster(); break;
                 case 0: menuAcik=false; break;
                 default: System.out.println("Gecersiz secim.");
             }
@@ -244,13 +239,7 @@ public class KonsolArayuzu {
         String numara=metinOku("Kart numarasi: ");
         YakitKarti kart=merkez.kartBul(numara);
         if(kart==null) System.out.println("Kart bulunamadi.");
-        else {
-            System.out.println(kart);
-            Calendar yenilemeTarihi = Calendar.getInstance();
-            yenilemeTarihi.setTime(kart.getOlusturmaTarihi());
-            yenilemeTarihi.add(Calendar.YEAR, 1);
-            if (yenilemeTarihi.getTime().before(new Date())) System.out.println("Kart bir yildan eski; yenileme gerekebilir.");
-        }
+        else System.out.println(kart);
     }
 
     /** Istasyon yakitlarinin kalan stoklarini listeler. */
@@ -279,10 +268,9 @@ public class KonsolArayuzu {
         System.out.println("1) Tarih (eski-yeni)  2) En yuksek tutar  3) En yeni tarih");
         int secim=sayiOku("Siralama olcutu: ");
         if(secim<1 || secim>3) { System.out.println("Olcut 1-3 arasi olmali."); return; }
-        List<Satis> sirali=merkez.satislariSirala(secim==1?0:secim);
+        List<Satis> sirali=merkez.satislariSirala(secim - 1);
         for(Satis satis:sirali) System.out.println(satis);
         if(!sirali.isEmpty()) System.out.println("Son kayit: " + GenericDepo.enBuyuk(sirali));
-        System.out.println("Tek/cift satis grubu: " + (merkez.getToplamSatisSayisi()%2==0 ? "cift" : "tek"));
     }
 
     /** Kayıtlı kullanıcı sayısını ve iletişim bilgilerini listeler. */
@@ -294,15 +282,6 @@ public class KonsolArayuzu {
                     + " | Ad soyad: " + kullanici.getAdSoyad()
                     + " | Telefon: " + kullanici.getTelefon());
         }
-    }
-
-    /** Arka plan raporunu baska bir Thread ile calistirip tamamlanmasini bekler. */
-    private void arkaPlanRaporu() {
-        RaporThread rapor=new RaporThread(merkez);
-        rapor.start();
-        try { rapor.join(); }
-        catch (InterruptedException hata) { Thread.currentThread().interrupt(); System.out.println("Rapor bekleme kesildi."); }
-        System.out.println("Rapor thread'i tamamlandi.");
     }
 
     /** Konsoldan sayi okur; sayisal olmayan girdiyi yeniden ister. */

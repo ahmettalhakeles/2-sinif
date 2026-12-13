@@ -3,12 +3,13 @@ package com.benzin.service;
 import com.benzin.exception.StokYetersizException;
 import com.benzin.exception.YetersizBakiyeException;
 import com.benzin.model.*;
-import com.benzin.util.DosyaYardimcisi;
-import com.benzin.util.GenericDepo;
+import com.benzin.util.VeritabaniBaglantisi;
 
-import java.io.File;
-import java.io.IOException;
-import java.text.SimpleDateFormat;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
 import java.util.Date;
 import java.util.*;
 
@@ -18,33 +19,15 @@ public final class IstasyonMerkezi {
     public static final double DEMO_DEPO_KAPASITESI = 50.0;
     public static final double ISTASYONA_GELIS_YAKITI = 5.0;
     public static final double MAKSIMUM_BAKIYE_YUKLEME = 10_000.0;
-    private static long SIRADAKI_ISLEM = 1;
-    private static final Map<String, String> DOSYA_ETIKETLERI = new HashMap<>();
     private static IstasyonMerkezi instance;
-
-    static {
-        DOSYA_ETIKETLERI.put("BENZIN", "BENZIN");
-        DOSYA_ETIKETLERI.put("DIZEL", "DIZEL");
-        DOSYA_ETIKETLERI.put("LPG", "LPG");
-    }
 
     private final Map<String, YakitKarti> kartlar = new HashMap<>();
     private final Map<String, UyeHesabi> uyeler = new HashMap<>();
     private final Map<String, Yakit> yakitlar = new HashMap<>();
     private final List<Satis> satislar = new ArrayList<>();
-    private final LinkedList<String> sonHareketler = new LinkedList<>();
-    private final Map<String, List<Satis>> plakaSatislari = new TreeMap<>();
-    private final TreeMap<String, Integer> gunlukSatisAdedi = new TreeMap<>();
-    private final GenericDepo<Islem> islemDeposu = new GenericDepo<>();
-    private final String[] veriDosyalari = {"data" + File.separator + "kartlar.csv", "data" + File.separator + "yakitlar.csv", "data" + File.separator + "satislar.csv", "data" + File.separator + "uyeler.csv"};
-    private final double[][] aylikOzet = new double[3][2];
-    private long toplamSatisSayisi;
-    private short varsayilanVardiyaSaati = 8;
-    private byte veriSurumu = 1;
     private boolean verilerYuklendi;
 
     private IstasyonMerkezi() {
-        ornekYakitlariKur();
         verileriYukle();
     }
 
@@ -54,80 +37,75 @@ public final class IstasyonMerkezi {
         return instance;
     }
 
-    /** Varsayilan uc yakit turunu ve baslangic stoklarini kurar. */
-    private void ornekYakitlariKur() {
-        yakitlar.put("BENZIN", new Benzin(42.5, 12000));
-        yakitlar.put("DIZEL", new Dizel(41.2, 15000));
-        yakitlar.put("LPG", new Lpg(21.75, 8000));
-    }
-
-    /** Kart ve yakit verilerini goreli dosyalardan yukler; ilk calismada ornekleri yazar. */
+    /** Yakıt, kullanıcı ve satış verilerini SQL Server'dan yükler. */
     public synchronized void verileriYukle() {
         if (verilerYuklendi) return;
-        try {
-            List<String> kartSatirlari = DosyaYardimcisi.satirlariOku(veriDosyalari[0]);
-            for (String satir : kartSatirlari) {
-                String[] alan = satir.split(";", -1);
-                if (alan.length < 3 || alan[0].trim().isEmpty()) continue;
-                try {
-                    YakitKarti kart = new YakitKarti(alan[0], alan[1], Double.valueOf(alan[2]));
-                    kartlar.put(kart.getKartNo(), kart);
-                } catch (RuntimeException hata) {
-                    System.out.println("Bir kart satiri atlandi: " + hata.getMessage());
+        try (Connection baglanti = VeritabaniBaglantisi.baglan()) {
+            try (Statement ifade = baglanti.createStatement();
+                 ResultSet sonuc = ifade.executeQuery("SELECT YakitTuru, LitreFiyati, StokLitresi FROM dbo.Yakitlar ORDER BY YakitID")) {
+                while (sonuc.next()) {
+                    String tur = yakitAdiBul(sonuc.getString("YakitTuru"));
+                    Yakit yakit = yakitOlustur(tur, sonuc.getDouble("LitreFiyati"), sonuc.getDouble("StokLitresi"));
+                    yakitlar.put(tur, yakit);
                 }
             }
-            if (kartlar.isEmpty()) ornekKartlariKur();
+            if (yakitlar.isEmpty()) {
+                throw new SQLException("dbo.Yakitlar tablosunda yakıt kaydı bulunamadı. Önce SQL başlangıç verilerini ekle.");
+            }
 
-            List<String> yakitSatirlari = DosyaYardimcisi.satirlariOku(veriDosyalari[1]);
-            for (String satir : yakitSatirlari) {
-                String[] alan = satir.split(";", -1);
-                if (alan.length < 3) continue;
-                try {
-                    String tur = yakitAdiBul(alan[0]);
-                    Yakit yakit = yakitlar.get(tur);
-                    yakit.setLitreFiyati(Double.parseDouble(alan[1]));
-                    yakit.setStokLitresi(Double.parseDouble(alan[2]));
-                } catch (RuntimeException hata) {
-                    System.out.println("Bir yakit satiri atlandi: " + hata.getMessage());
+            try (Statement ifade = baglanti.createStatement();
+                 ResultSet sonuc = ifade.executeQuery("SELECT KartNo, Ad, Soyad, Telefon, Bakiye, Parola FROM dbo.Kullanicilar ORDER BY KullaniciID")) {
+                while (sonuc.next()) {
+                    String kartNo = sonuc.getString("KartNo");
+                    String adSoyad = sonuc.getString("Ad") + " " + sonuc.getString("Soyad");
+                    String telefon = sonuc.getString("Telefon");
+                    String parola = sonuc.getString("Parola");
+                    YakitKarti kart = new YakitKarti(kartNo, adSoyad, sonuc.getDouble("Bakiye"));
+                    kartlar.put(kartNo, kart);
+                    uyeler.put(kartNo, new UyeHesabi(kartNo, adSoyad, telefon, parola));
                 }
             }
-            uyeleriYukle();
-            satislariYukle();
-            verilerYuklendi = true;
-        } catch (IOException hata) {
-            System.out.println("Veri dosyasi okunamadi: " + hata.getMessage());
-            if (kartlar.isEmpty()) ornekKartlariKur();
-            verilerYuklendi = true;
-        }
-        kaydetmeyeCalis();
-    }
 
-    /** Baslangic icin uc demo kartini kaydeder. */
-    private void ornekKartlariKur() {
-        String[][] ornekler = {{"1001", "Ayse Yilmaz", "5000"}, {"1002", "Mehmet Demir", "2500"}, {"1003", "Deniz Kaya", "250"}};
-        for (String[] satir : ornekler) {
-            YakitKarti kart = new YakitKarti(satir[0], satir[1], Double.parseDouble(satir[2]));
-            kartlar.put(kart.getKartNo(), kart);
+            satislariYukle(baglanti);
+            verilerYuklendi = true;
+        } catch (SQLException hata) {
+            throw new IllegalStateException("SQL Server'a bağlanılamadı: " + hata.getMessage(), hata);
         }
     }
 
-    /** Kayitli satislari dosyadan okuyup tarih indekslerini kurar. */
-    private void satislariYukle() throws IOException {
-        for (String satir : DosyaYardimcisi.satirlariOku(veriDosyalari[2])) {
-            String[] alan = satir.split(";", -1);
-            if (alan.length < 7) continue;
-            try {
-                Date tarih = new Date(Long.parseLong(alan[1]));
-                Satis satis = new Satis(alan[0], tarih, alan[2], yakitAdiBul(alan[3]),
-                        Double.parseDouble(alan[4]), Double.parseDouble(alan[5]), alan[6]);
+    private Yakit yakitOlustur(String tur, double fiyat, double stok) {
+        return switch (tur) {
+            case "BENZIN" -> new Benzin(fiyat, stok);
+            case "DIZEL" -> new Dizel(fiyat, stok);
+            case "LPG" -> new Lpg(fiyat, stok);
+            default -> throw new IllegalArgumentException("Yakit turu bulunamadi: " + tur);
+        };
+    }
+
+    /** Satış geçmişini veritabanından okuyup rapor indekslerini kurar. */
+    private void satislariYukle(Connection baglanti) throws SQLException {
+        String sql = "SELECT s.SatisID, s.SatisTarihi, s.Plaka, y.YakitTuru, s.Litre, s.LitreFiyati, k.KartNo "
+                + "FROM dbo.Satislar s JOIN dbo.Yakitlar y ON y.YakitID = s.YakitID "
+                + "JOIN dbo.Kullanicilar k ON k.KullaniciID = s.KullaniciID ORDER BY s.SatisID";
+        try (Statement ifade = baglanti.createStatement(); ResultSet sonuc = ifade.executeQuery(sql)) {
+            while (sonuc.next()) {
+                long satisID = sonuc.getLong("SatisID");
+                Date tarih = new Date(sonuc.getTimestamp("SatisTarihi").getTime());
+                Satis satis = new Satis("S" + satisID, tarih, sonuc.getString("Plaka"),
+                        yakitAdiBul(sonuc.getString("YakitTuru")), sonuc.getDouble("Litre"),
+                        sonuc.getDouble("LitreFiyati"), sonuc.getString("KartNo"));
                 satislar.add(satis);
-                satisIndeksle(satis);
-                islemDeposu.ekle(satis);
-                SIRADAKI_ISLEM++;
-            } catch (RuntimeException hata) {
-                System.out.println("Bir satis kaydi atlandi: " + hata.getMessage());
             }
         }
+    }
+
+    private String veritabaniYakitAdi(String tur) {
+        return switch (yakitAdiBul(tur)) {
+            case "BENZIN" -> "Benzin";
+            case "DIZEL" -> "Dizel";
+            case "LPG" -> "LPG";
+            default -> throw new IllegalArgumentException("Yakit turu bulunamadi: " + tur);
+        };
     }
 
     private String yakitAdiBul(String ad) {
@@ -139,27 +117,33 @@ public final class IstasyonMerkezi {
         throw new IllegalArgumentException("Yakit turu bulunamadi: " + ad);
     }
 
-    private int yakitIndeksi(String tur) {
-        if (tur.equals("BENZIN")) return 0;
-        if (tur.equals("DIZEL")) return 1;
-        return 2;
-    }
-
     /** Kart numarasina gore karti bulur. */
     public synchronized YakitKarti kartBul(String kartNo) { return kartlar.get(kartNo); }
-    /** Yeni üye ve sıfır bakiyeli kart oluşturup hesabı kalıcı olarak kaydeder. */
+    /** Yeni kullanıcıyı SQL Server'a ekler ve sıfır bakiyeli yakıt kartı oluşturur. */
     public synchronized UyeHesabi yeniUyeOlustur(String ad, String soyad, String telefon, String parola) {
-        String adSoyad = zorunluUyeAlani(ad, "Ad") + " " + zorunluUyeAlani(soyad, "Soyad");
+        String temizAd = zorunluUyeAlani(ad, "Ad");
+        String temizSoyad = zorunluUyeAlani(soyad, "Soyad");
+        String adSoyad = temizAd + " " + temizSoyad;
         String temizTelefon = zorunluUyeAlani(telefon, "Telefon numarası");
         if (zorunluUyeAlani(parola, "Şifre").length() < 4) {
             throw new IllegalArgumentException("Şifre en az 4 karakter olmalı.");
         }
         String uyeNo = yeniKartNumarasi();
-        UyeHesabi uye = UyeHesabi.yeni(uyeNo, adSoyad, temizTelefon, parola);
+        String sql = "INSERT INTO dbo.Kullanicilar (Ad, Soyad, Telefon, KartNo, Bakiye, Parola) VALUES (?, ?, ?, ?, 0, ?)";
+        try (Connection baglanti = VeritabaniBaglantisi.baglan(); PreparedStatement ifade = baglanti.prepareStatement(sql)) {
+            ifade.setString(1, temizAd);
+            ifade.setString(2, temizSoyad);
+            ifade.setString(3, temizTelefon);
+            ifade.setString(4, uyeNo);
+            ifade.setString(5, parola);
+            ifade.executeUpdate();
+        } catch (SQLException hata) {
+            throw new IllegalStateException("Kullanıcı veritabanına kaydedilemedi: " + hata.getMessage(), hata);
+        }
+        UyeHesabi uye = new UyeHesabi(uyeNo, adSoyad, temizTelefon, parola);
         YakitKarti kart = new YakitKarti(uyeNo, adSoyad, 0.0);
         uyeler.put(uyeNo, uye);
         kartlar.put(uyeNo, kart);
-        kaydetmeyeCalis();
         return uye;
     }
 
@@ -183,20 +167,16 @@ public final class IstasyonMerkezi {
         }
         YakitKarti kart = kartBul(kartNo);
         if (kart == null) throw new IllegalArgumentException("Üye kartı bulunamadı.");
-        kart.bakiyeYukle(tutar);
-        kaydetmeyeCalis();
-    }
-
-    private void uyeleriYukle() throws IOException {
-        for (String satir : DosyaYardimcisi.satirlariOku(veriDosyalari[3])) {
-            String[] alan = satir.split(";", -1);
-            if (alan.length < 4 || alan[0].trim().isEmpty()) continue;
-            try {
-                uyeler.put(alan[0], UyeHesabi.kayittan(alan[0], alan[1], alan[2], alan[3]));
-            } catch (RuntimeException hata) {
-                System.out.println("Bir üye kaydı atlandı: " + hata.getMessage());
-            }
+        try (Connection baglanti = VeritabaniBaglantisi.baglan();
+             PreparedStatement ifade = baglanti.prepareStatement(
+                     "UPDATE dbo.Kullanicilar SET Bakiye = Bakiye + ? WHERE KartNo = ?")) {
+            ifade.setDouble(1, tutar);
+            ifade.setString(2, kartNo);
+            if (ifade.executeUpdate() != 1) throw new IllegalArgumentException("Üye kartı veritabanında bulunamadı.");
+        } catch (SQLException hata) {
+            throw new IllegalStateException("Bakiye SQL Server'a yüklenemedi: " + hata.getMessage(), hata);
         }
+        kart.bakiyeYukle(tutar);
     }
 
     private String yeniKartNumarasi() {
@@ -216,8 +196,6 @@ public final class IstasyonMerkezi {
         }
         return deger.trim();
     }
-    /** Tum kartlari kopya liste olarak verir. */
-    public synchronized List<YakitKarti> kartlariGetir() { return new ArrayList<>(kartlar.values()); }
     /** Yakit turune gore urun bulur. */
     public synchronized Yakit yakitBul(String tur) { return yakitlar.get(yakitAdiBul(tur)); }
     /** Yakitlari arayuzden degistirilemeyen bir kopya liste olarak verir. */
@@ -231,12 +209,6 @@ public final class IstasyonMerkezi {
         plakaKontrolEt(plaka);
         return DEMO_DEPO_KAPASITESI - ISTASYONA_GELIS_YAKITI;
     }
-    /** Yaklasik tutari litre miktarina cevirir. */
-    public double litreHesapla(double tutar, double litreFiyati) {
-        if (tutar <= 0 || litreFiyati <= 0) throw new IllegalArgumentException("Tutar ve fiyat pozitif olmali.");
-        return Math.floor((tutar / litreFiyati) * 100.0) / 100.0;
-    }
-
     /** Plaka, tur ve litre istegiyle satis yapar. */
     public synchronized Satis satisBaslat(String kartNo, String plaka, String tur, double litre)
             throws StokYetersizException {
@@ -253,36 +225,38 @@ public final class IstasyonMerkezi {
         double toplam = paraYuvarla(litre * fiyat);
         if (kart.bakiyeGetir() < toplam) throw new YetersizBakiyeException("Yetersiz bakiye. Gerekli: " + toplam + " TL, mevcut: " + kart.getBakiye() + " TL.");
 
-        // Bakiye ve stok ayni kilit altinda degistirilerek cift satis onlenir.
+        long satisID;
+        String sql = "INSERT INTO dbo.Satislar (KullaniciID, IsletmeciID, YakitID, Plaka, Litre, LitreFiyati) "
+                + "SELECT k.KullaniciID, NULL, y.YakitID, ?, ?, ? "
+                + "FROM dbo.Kullanicilar k CROSS JOIN dbo.Yakitlar y "
+                + "WHERE k.KartNo = ? AND y.YakitTuru = ?";
+        try (Connection baglanti = VeritabaniBaglantisi.baglan();
+             PreparedStatement ifade = baglanti.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)) {
+            ifade.setString(1, temizPlaka);
+            ifade.setDouble(2, litre);
+            ifade.setDouble(3, fiyat);
+            ifade.setString(4, kartNo);
+            ifade.setString(5, veritabaniYakitAdi(tur));
+            if (ifade.executeUpdate() != 1) {
+                throw new IllegalStateException("Satış için kullanıcı veya yakıt kaydı bulunamadı.");
+            }
+            try (ResultSet anahtar = ifade.getGeneratedKeys()) {
+                if (!anahtar.next()) throw new SQLException("Satış numarası alınamadı.");
+                satisID = anahtar.getLong(1);
+            }
+        } catch (SQLException hata) {
+            throw new IllegalStateException("Satış SQL Server'a kaydedilemedi: " + hata.getMessage(), hata);
+        }
+
+        // SQL tetikleyicisi stok ve bakiyeyi veritabanında düşürdü; belleği eşit tut.
         Odenebilir odemeAraci = kart;
         StokTakipEdilebilir stokAraci = yakit;
         odemeAraci.odemeYap(toplam);
         kartlar.replace(kartNo, kart);
         stokAraci.stokDus(litre);
-        Satis satis = new Satis("S" + SIRADAKI_ISLEM++, new Date(), temizPlaka, tur, litre, fiyat, kartNo);
+        Satis satis = new Satis("S" + satisID, new Date(), temizPlaka, tur, litre, fiyat, kartNo);
         satislar.add(satis);
-        satisIndeksle(satis);
-        islemDeposu.ekle(satis);
-        sonHareketler.addFirst(satis.getIslemNo());
-        if (sonHareketler.size() > 20) sonHareketler.removeLast();
-        toplamSatisSayisi++;
-        kaydetmeyeCalis();
         return satis;
-    }
-
-    /** TL miktariyla satis yapar ve litreyi hesaplar. */
-    public synchronized Satis satisBaslat(String kartNo, String plaka, String tur, double miktarTl, boolean tlIle)
-            throws StokYetersizException {
-        if (!tlIle) throw new IllegalArgumentException("Bu secenek TL miktariyla alim icindir.");
-        Yakit yakit = yakitBul(tur);
-        if (yakit == null) throw new IllegalArgumentException("Yakit bulunamadi.");
-        return satisBaslat(kartNo, plaka, tur, litreHesapla(miktarTl, yakit.getLitreFiyati()));
-    }
-
-    /** Arac deposunda kalan boslugu dolduracak kadar yakit satar. */
-    public synchronized Satis depoDoldur(String kartNo, String plaka, String tur) throws StokYetersizException {
-        double kalanKapasite = aracDeposuKalanKapasitesi(plaka);
-        return satisBaslat(kartNo, plaka, tur, kalanKapasite);
     }
 
     /** Plakayi bosluksuz buyuk harfe cevirir ve il kodunu kontrol eder. */
@@ -295,34 +269,40 @@ public final class IstasyonMerkezi {
         return sonuc;
     }
 
-    /** Satis kaydini plaka, gun ve aylik ozet koleksiyonlarina ekler. */
-    private void satisIndeksle(Satis satis) {
-        List<Satis> plakaKayitlari = plakaSatislari.get(satis.getPlaka());
-        if (plakaKayitlari == null) {
-            plakaKayitlari = new ArrayList<>();
-            plakaSatislari.put(satis.getPlaka(), plakaKayitlari);
-        }
-        plakaKayitlari.add(satis);
-        String gun = new SimpleDateFormat("yyyy-MM-dd").format(satis.getTarih());
-        gunlukSatisAdedi.put(gun, gunlukSatisAdedi.getOrDefault(gun, 0) + 1);
-        aylikOzet[yakitIndeksi(satis.getYakitTuru())][0] += satis.getLitre();
-        aylikOzet[yakitIndeksi(satis.getYakitTuru())][1] += satis.getTutar();
-    }
-
-    /** Isletmecinin yakit fiyatini gunceller ve kalici dosyaya kaydeder. */
+    /** Isletmecinin yakıt fiyatını SQL Server'da günceller. */
     public synchronized void fiyatGuncelle(String tur, double yeniFiyat) {
         Yakit yakit = yakitBul(tur);
         if (yakit == null) throw new IllegalArgumentException("Yakit turu bulunamadi.");
+        if (!Double.isFinite(yeniFiyat) || yeniFiyat <= 0 || yeniFiyat > 10000) {
+            throw new IllegalArgumentException("Fiyat 0 ile 10000 TL arasinda olmali.");
+        }
+        try (Connection baglanti = VeritabaniBaglantisi.baglan();
+             PreparedStatement ifade = baglanti.prepareStatement(
+                     "UPDATE dbo.Yakitlar SET LitreFiyati = ? WHERE YakitTuru = ?")) {
+            ifade.setDouble(1, yeniFiyat);
+            ifade.setString(2, veritabaniYakitAdi(tur));
+            if (ifade.executeUpdate() != 1) throw new IllegalArgumentException("Yakıt veritabanında bulunamadı.");
+        } catch (SQLException hata) {
+            throw new IllegalStateException("Yakıt fiyatı SQL Server'da güncellenemedi: " + hata.getMessage(), hata);
+        }
         yakit.setLitreFiyati(yeniFiyat);
-        kaydetmeyeCalis();
     }
 
-    /** Isletmecinin yakit deposuna yeni teslimat ekler. */
+    /** Yeni yakıt teslimatını SQL Server stoğuna ekler. */
     public synchronized void stokEkle(String tur, double litre) {
         Yakit yakit = yakitBul(tur);
         if (yakit == null) throw new IllegalArgumentException("Yakit turu bulunamadi.");
+        if (!Double.isFinite(litre) || litre <= 0) throw new IllegalArgumentException("Eklenecek miktar pozitif olmali.");
+        try (Connection baglanti = VeritabaniBaglantisi.baglan();
+             PreparedStatement ifade = baglanti.prepareStatement(
+                     "UPDATE dbo.Yakitlar SET StokLitresi = StokLitresi + ? WHERE YakitTuru = ?")) {
+            ifade.setDouble(1, litre);
+            ifade.setString(2, veritabaniYakitAdi(tur));
+            if (ifade.executeUpdate() != 1) throw new IllegalArgumentException("Yakıt veritabanında bulunamadı.");
+        } catch (SQLException hata) {
+            throw new IllegalStateException("Yakıt stoğu SQL Server'da güncellenemedi: " + hata.getMessage(), hata);
+        }
         yakit.stokEkle(litre);
-        kaydetmeyeCalis();
     }
 
     /** Satislari tarih sirasi uzerinde iki Comparator ile listeler. */
@@ -345,70 +325,6 @@ public final class IstasyonMerkezi {
         return sirali;
     }
 
-    /** Satis dosyasini gunluk ayiracla okuyup tarihe gore arama icin indeks tutar. */
-    public synchronized Map<String, Integer> gunlukOzetGetir() { return new TreeMap<>(gunlukSatisAdedi); }
-    /** Plaka ve satis listelerini icerik kopyasiyla verir. */
-    public synchronized Map<String, List<Satis>> plakaSatislariniGetir() {
-        Map<String, List<Satis>> kopya = new TreeMap<>();
-        for (Map.Entry<String, List<Satis>> kayit : plakaSatislari.entrySet()) kopya.put(kayit.getKey(), new ArrayList<>(kayit.getValue()));
-        return kopya;
-    }
-    /** Aylik yakit turu ozet matrisini kopyalar. */ public synchronized double[][] aylikOzetGetir() {
-        double[][] kopya = new double[aylikOzet.length][aylikOzet[0].length];
-        for (int satir=0; satir<aylikOzet.length; satir++) for(int sutun=0; sutun<aylikOzet[satir].length; sutun++) kopya[satir][sutun]=aylikOzet[satir][sutun];
-        return kopya;
-    }
-    /** Islem deposundaki generic listeyi verir. */ public synchronized GenericDepo<Islem> getIslemDeposu() { return islemDeposu; }
-
-    /** Bir satisi kayit listesinden kaldirip indeksleri yeniden olusturur. */
-    public synchronized boolean satisSil(String islemNo) {
-        boolean silindi = false;
-        Iterator<Satis> iterator = satislar.iterator();
-        while (iterator.hasNext()) {
-            Satis satis = iterator.next();
-            if (satis.getIslemNo().equals(islemNo)) {
-                iterator.remove();
-                silindi = true;
-            }
-        }
-        if (silindi) {
-            plakaSatislari.clear();
-            gunlukSatisAdedi.clear();
-            for (double[] satir : aylikOzet) { satir[0]=0; satir[1]=0; }
-            for (Satis satis : satislar) satisIndeksle(satis);
-            kaydetmeyeCalis();
-        }
-        return silindi;
-    }
-
-    /** Fiyat, stok, kart ve satis verilerini dosyalara yazar. */
-    public synchronized void kaydetmeyeCalis() {
-        try {
-            List<String> kartSatirlari = new ArrayList<>();
-            for (YakitKarti kart : kartlar.values()) kartSatirlari.add(kart.getKartNo()+";"+kart.getKartSahibi()+";"+kart.getBakiye());
-            List<String> uyeSatirlari = new ArrayList<>();
-            for (UyeHesabi uye : uyeler.values()) {
-                uyeSatirlari.add(uye.getKullaniciNo()+";"+uye.getAdSoyad()+";"+uye.getTelefon()+";"+uye.getParola());
-            }
-            List<String> yakitSatirlari = new ArrayList<>();
-            for (Yakit yakit : yakitlar.values()) yakitSatirlari.add(DOSYA_ETIKETLERI.get(yakit.getTur())+";"+yakit.getLitreFiyati()+";"+yakit.getStokLitresi());
-            List<String> satisSatirlari = new ArrayList<>();
-            for (Satis satis : satislar) satisSatirlari.add(satis.getIslemNo()+";"+satis.getTarih().getTime()+";"+satis.getPlaka()+";"+satis.getYakitTuru()+";"+satis.getLitre()+";"+satis.getLitreFiyati()+";"+satis.getKartNo());
-            DosyaYardimcisi.satirlariYaz(veriDosyalari[0], kartSatirlari);
-            DosyaYardimcisi.satirlariYaz(veriDosyalari[1], yakitSatirlari);
-            DosyaYardimcisi.satirlariYaz(veriDosyalari[2], satisSatirlari);
-            DosyaYardimcisi.satirlariYaz(veriDosyalari[3], uyeSatirlari);
-        } catch (IOException | SecurityException hata) {
-            System.out.println("Veriler dosyaya kaydedilemedi: " + hata.getMessage());
-        }
-    }
-
     /** Para miktarini iki ondaliga yuvarlar. */ public static double paraYuvarla(double miktar) { return Math.round(miktar * 100.0) / 100.0; }
-    /** Satin alinabilecek litre miktarini farkli tipte argumanlarla hesaplar. */
-    public double satisTahmini(double tl, String tur) { return litreHesapla(tl, yakitBul(tur).getLitreFiyati()); }
-    /** Kayitli toplam satis sayisini verir. */ public synchronized long getToplamSatisSayisi() { return toplamSatisSayisi; }
-    /** Son islem numaralarini sirali LinkedList'ten kopyalar. */ public synchronized List<String> sonHareketleriGetir() { return new ArrayList<>(sonHareketler); }
     /** Sabit istasyon adini verir. */ public String istasyonAdi() { return ISTASYON_ADI; }
-    /** Verinin ilk surum numarasini verir. */ public byte getVeriSurumu() { return veriSurumu; }
-    /** Bir vardiyanin standart saat sayisini verir. */ public short getVarsayilanVardiyaSaati() { return varsayilanVardiyaSaati; }
 }

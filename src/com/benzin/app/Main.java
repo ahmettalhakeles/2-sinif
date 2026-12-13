@@ -9,7 +9,11 @@ public final class Main {
     private Main() { }
     /** Istasyon uygulamasini calistirir. */
     public static void main(String[] args) {
-        IstasyonMerkezi merkez = IstasyonMerkezi.getInstance();
-        new KonsolArayuzu(merkez).baslat();
+        try {
+            IstasyonMerkezi merkez = IstasyonMerkezi.getInstance();
+            new KonsolArayuzu(merkez).baslat();
+        } catch (IllegalStateException hata) {
+            System.out.println("Uygulama başlatılamadı: " + hata.getMessage());
+        }
     }
 }

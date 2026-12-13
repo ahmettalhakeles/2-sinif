@@ -1,4 +1,5 @@
 out/
 *.class
 .idea/
-data/*.csv
+target/
+data/

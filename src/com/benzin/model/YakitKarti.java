@@ -2,21 +2,18 @@ package com.benzin.model;
 
 import com.benzin.exception.GecersizKayitException;
 import com.benzin.exception.YetersizBakiyeException;
-import java.util.Date;
 
 /** Musterinin yakit aliminda kullandigi bakiye kartidir. */
 public class YakitKarti implements Odenebilir {
     private String kartNo;
     private String kartSahibi;
     private double bakiye;
-    private Date olusturmaTarihi;
 
     /** Kart alanlarini olusturur. */
     public YakitKarti(String kartNo, String kartSahibi, double bakiye) {
         setKartNo(kartNo);
         setKartSahibi(kartSahibi);
         setBakiye(bakiye);
-        this.olusturmaTarihi = new Date();
     }
     /** Kart numarasini dogrular. */ public void setKartNo(String no) { if(no==null || no.trim().isEmpty()) throw new GecersizKayitException("Kart numarasi bos olamaz."); this.kartNo=no.trim(); }
     /** Kart numarasini verir. */ public String getKartNo() { return kartNo; }
@@ -24,14 +21,11 @@ public class YakitKarti implements Odenebilir {
     /** Kart sahibini verir. */ public String getKartSahibi() { return kartSahibi; }
     /** Bakiyeyi sifir veya ustu olarak gunceller. */ public void setBakiye(double bakiye) { if(!Double.isFinite(bakiye)||bakiye<0) throw new GecersizKayitException("Bakiye negatif olamaz."); this.bakiye=bakiye; }
     /** Bakiye miktarini verir. */ public double getBakiye() { return bakiye; }
-    /** Kartin acilis tarihini verir. */ public Date getOlusturmaTarihi() { return olusturmaTarihi; }
     /** Odeme oncesi bakiyeyi yeterlilik acisindan kontrol eder. */ @Override public boolean odemeYap(double tutar) {
         if (tutar <= 0 || bakiye < tutar) throw new YetersizBakiyeException("Kart bakiyesi yetersiz.");
         bakiye -= tutar;
         return true;
     }
-    /** Plakaya gore tahmini tutar hesaplayip odeme yapar. */
-    public boolean odemeYap(double litre, double litreFiyati) { return odemeYap(litre * litreFiyati); }
     /** Mevcut bakiyeyi verir. */ @Override public double bakiyeGetir() { return bakiye; }
     /** Karta pozitif tutarda bakiye ekler. */ @Override public void bakiyeYukle(double tutar) { if(tutar<=0) throw new GecersizKayitException("Yukleme tutari pozitif olmali."); bakiye+=tutar; }
     /** Kartin kisa ozetini verir. */ @Override public String toString() { return kartNo + " - " + kartSahibi + ", Bakiye: " + bakiye + " TL"; }
