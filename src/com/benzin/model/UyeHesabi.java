@@ -21,4 +21,5 @@ public class UyeHesabi {
     public String getKullaniciNo() { return kullaniciNo; }
     public String getAdSoyad() { return adSoyad; }
     public String getTelefon() { return telefon; }
+    public String parolaGetir() { return parola; }
 }

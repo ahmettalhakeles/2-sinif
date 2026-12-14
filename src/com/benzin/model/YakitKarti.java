@@ -6,19 +6,15 @@ import com.benzin.exception.YetersizBakiyeException;
 /** Musterinin yakit aliminda kullandigi bakiye kartidir. */
 public class YakitKarti implements Odenebilir {
     private String kartNo;
-    private String kartSahibi;
     private double bakiye;
 
-    /** Kart alanlarini olusturur. */
-    public YakitKarti(String kartNo, String kartSahibi, double bakiye) {
+    /** Kart numarasi ve bakiyesini olusturur. */
+    public YakitKarti(String kartNo, double bakiye) {
         setKartNo(kartNo);
-        setKartSahibi(kartSahibi);
         setBakiye(bakiye);
     }
     /** Kart numarasini dogrular. */ public void setKartNo(String no) { if(no==null || no.trim().isEmpty()) throw new GecersizKayitException("Kart numarasi bos olamaz."); this.kartNo=no.trim(); }
     /** Kart numarasini verir. */ public String getKartNo() { return kartNo; }
-    /** Kart sahibini dogrular. */ public void setKartSahibi(String ad) { if(ad==null || ad.trim().isEmpty()) throw new GecersizKayitException("Kart sahibi bos olamaz."); this.kartSahibi=ad.trim(); }
-    /** Kart sahibini verir. */ public String getKartSahibi() { return kartSahibi; }
     /** Bakiyeyi sifir veya ustu olarak gunceller. */ public void setBakiye(double bakiye) { if(!Double.isFinite(bakiye)||bakiye<0) throw new GecersizKayitException("Bakiye negatif olamaz."); this.bakiye=bakiye; }
     /** Bakiye miktarini verir. */ public double getBakiye() { return bakiye; }
     /** Odeme oncesi bakiyeyi yeterlilik acisindan kontrol eder. */ @Override public boolean odemeYap(double tutar) {
@@ -28,5 +24,6 @@ public class YakitKarti implements Odenebilir {
     }
     /** Mevcut bakiyeyi verir. */ @Override public double bakiyeGetir() { return bakiye; }
     /** Karta pozitif tutarda bakiye ekler. */ @Override public void bakiyeYukle(double tutar) { if(tutar<=0) throw new GecersizKayitException("Yukleme tutari pozitif olmali."); bakiye+=tutar; }
-    /** Kartin kisa ozetini verir. */ @Override public String toString() { return kartNo + " - " + kartSahibi + ", Bakiye: " + bakiye + " TL"; }
+    @Override public boolean equals(Object o) { return o instanceof YakitKarti k && kartNo.equals(k.kartNo); }
+    @Override public int hashCode() { return kartNo.hashCode(); }
 }

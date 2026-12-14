@@ -5,7 +5,6 @@ import com.benzin.exception.YetersizBakiyeException;
 import com.benzin.model.*;
 import com.benzin.service.IstasyonMerkezi;
 import com.benzin.util.Formatlayici;
-import com.benzin.util.GenericDepo;
 
 import java.util.*;
 
@@ -40,7 +39,7 @@ public class KonsolArayuzu {
                     System.out.println("1, 2 veya 0 secin.");
             }
         } while (calisiyor);
-        System.out.println("Program kapatildi. Veriler SQL Server'da saklanıyor.");
+        System.out.println("Program kapatildi. Veriler data/istasyon.txt dosyasinda saklandi.");
     }
 
     /** Ana menude musteri ve isletmeci rollerini gosterir. */
@@ -92,11 +91,12 @@ public class KonsolArayuzu {
         while (menuAcik) {
             System.out.println("\n--- ÜYE MENÜSÜ: " + uye.getAdSoyad() + " ---");
             System.out.println("Bakiye: " + Formatlayici.para(kart.getBakiye()));
-            System.out.println("1) Yakıt al  2) Bakiye yükle  0) Çıkış");
+            System.out.println("1) Yakıt al  2) Bakiye yükle  3) Satışlarım  0) Çıkış");
             int secim = sayiOku("Seçim: ");
             switch (secim) {
                 case 1: yakitAl(kart); break;
                 case 2: bakiyeYuklemeEkrani(kart); break;
+                case 3: uyeSatislariniGoster(kart.getKartNo()); break;
                 case 0: menuAcik = false; break;
                 default: System.out.println("Geçersiz seçim.");
             }
@@ -149,6 +149,12 @@ public class KonsolArayuzu {
             System.out.println("Bakiye yüklenemedi: " + hata.getMessage());
         }
     }
+    private void uyeSatislariniGoster(String kartNo) {
+        List<Satis> liste=new ArrayList<>();
+        for(Satis satis:merkez.satislariGetir()) if(satis.getKartNo().equals(kartNo)) liste.add(satis);
+        Depo.yazdir(liste);
+        if(liste.isEmpty()) System.out.println("Henüz satışınız yok.");
+    }
 
     /** İşletmeci menüsünü doğru şifre girildiğinde açar. */
     private void isletmeciGirisi() {
@@ -163,7 +169,6 @@ public class KonsolArayuzu {
             System.out.println(hata.getMessage());
         }
     }
-
     /** Secilen yakit turunu enum olarak verir. */
     private String yakitTuruSec() {
         System.out.println("Yakit turu: 1) Benzin  2) Dizel  3) LPG  0) Iptal");
@@ -196,9 +201,10 @@ public class KonsolArayuzu {
         boolean menuAcik=true;
         while(menuAcik) {
             System.out.println("\n--- İSTASYON İŞLETMECİSİ ---");
-            System.out.println("1) Satislari gor  2) Depo stoklari  3) Yakit fiyatini degistir");
-            System.out.println("4) Depoya yakit ekle  5) Kullanıcıları göster");
-            System.out.println("6) Satislari sirala  7) Kart bakiyesi goster  0) Ana menu");
+            System.out.println("1) Satış geçmişi ve sıralama  2) Depo stokları");
+            System.out.println("3) Yakıt fiyatı güncelle  4) Depoya yakıt ekle");
+            System.out.println("5) Kullanıcıları göster  6) Yakıt fiyatları  7) Satış ve stok raporu");
+            System.out.println("0) Ana menu");
             int secim=sayiOku("Secim: ");
             switch(secim) {
                 case 1: satisGecmisiGoster(); break;
@@ -206,8 +212,8 @@ public class KonsolArayuzu {
                 case 3: fiyatDegistir(); break;
                 case 4: stokTeslimatiEkle(); break;
                 case 5: kullanicilariGoster(); break;
-                case 6: satislariSirala(); break;
-                case 7: kartBakiyesiGoster(); break;
+                case 6: fiyatlariGoster(); break;
+                case 7: raporuGoster(); break;
                 case 0: menuAcik=false; break;
                 default: System.out.println("Gecersiz secim.");
             }
@@ -234,14 +240,6 @@ public class KonsolArayuzu {
         } catch (RuntimeException hata) { System.out.println("Stok guncellenemedi: " + hata.getMessage()); }
     }
 
-    /** Kart bakiyesini goruntuler. */
-    private void kartBakiyesiGoster() {
-        String numara=metinOku("Kart numarasi: ");
-        YakitKarti kart=merkez.kartBul(numara);
-        if(kart==null) System.out.println("Kart bulunamadi.");
-        else System.out.println(kart);
-    }
-
     /** Istasyon yakitlarinin kalan stoklarini listeler. */
     private void stoklariGoster() {
         System.out.println("\n--- DEPO DURUMU ---");
@@ -259,18 +257,13 @@ public class KonsolArayuzu {
     private void satisGecmisiGoster() {
         List<Satis> satislar=merkez.satislariGetir();
         if(satislar.isEmpty()) { System.out.println("Henuz satis kaydi yok."); return; }
+        System.out.println("Sıralama: 1) Tarih  2) Tutar  3) Yeni tarihten eskiye");
+        int secim=sayiOku("Seçim: ");
+        if(secim==1) Collections.sort(satislar);
+        else if(secim==2) satislar.sort(Comparator.comparingDouble(Satis::getTutar));
+        else if(secim==3) satislar.sort(Comparator.comparing(Satis::getTarih).reversed());
         for(Satis satis:satislar) System.out.println(satis);
-        System.out.println(GenericDepo.listeOzeti(satislar));
-    }
-
-    /** Satislari dogal sira, fiyata gore veya tarihe gore listeler. */
-    private void satislariSirala() {
-        System.out.println("1) Tarih (eski-yeni)  2) En yuksek tutar  3) En yeni tarih");
-        int secim=sayiOku("Siralama olcutu: ");
-        if(secim<1 || secim>3) { System.out.println("Olcut 1-3 arasi olmali."); return; }
-        List<Satis> sirali=merkez.satislariSirala(secim - 1);
-        for(Satis satis:sirali) System.out.println(satis);
-        if(!sirali.isEmpty()) System.out.println("Son kayit: " + GenericDepo.enBuyuk(sirali));
+        System.out.println("Satış sayısı: " + Depo.say(satislar));
     }
 
     /** Kayıtlı kullanıcı sayısını ve iletişim bilgilerini listeler. */
@@ -282,6 +275,10 @@ public class KonsolArayuzu {
                     + " | Ad soyad: " + kullanici.getAdSoyad()
                     + " | Telefon: " + kullanici.getTelefon());
         }
+    }
+    private void raporuGoster() {
+        System.out.println("--- SATIŞ VE STOK RAPORU ---");
+        for (String satir : new com.benzin.service.RaporServisi(merkez.satislariGetir(), merkez.yakitlariGetir()).raporla()) System.out.println(satir);
     }
 
     /** Konsoldan sayi okur; sayisal olmayan girdiyi yeniden ister. */

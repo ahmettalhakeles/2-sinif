@@ -16,6 +16,6 @@ public abstract class Islem implements Comparable<Islem> {
     /** Islem numarasini verir. */ public String getIslemNo() { return islemNo; }
     /** Tarihi verir. */ public Date getTarih() { return tarih; }
     /** Tutar verir. */ public double getTutar() { return tutar; }
-    /** Islemleri tarihe gore dogal siralar. */ @Override public int compareTo(Islem diger) { return tarih.compareTo(diger.tarih); }
+    @Override public int compareTo(Islem diger) { return tarih.compareTo(diger.tarih); }
     /** Islem bilgilerini Türkçe tarih biçimiyle verir. */ @Override public String toString() { return islemNo + " " + Formatlayici.tarih(tarih) + " " + islemTuru() + " " + tutar + " TL"; }
 }

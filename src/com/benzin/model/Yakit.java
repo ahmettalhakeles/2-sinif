@@ -6,14 +6,22 @@ import com.benzin.exception.GecersizKayitException;
 public abstract class Yakit implements StokTakipEdilebilir {
     private double litreFiyati;
     private double stokLitresi;
+    private double depoKapasitesi;
 
     /** Yakit fiyat ve stok bilgilerini kurar. */
     protected Yakit(double fiyat, double stok) {
+        this(fiyat, stok, Math.max(stok, 5000));
+    }
+    protected Yakit(double fiyat, double stok, double kapasite) {
         setLitreFiyati(fiyat);
         setStokLitresi(stok);
+        setDepoKapasitesi(kapasite);
     }
     /** Turun ekranda gorunecek adini verir. */
     public abstract String urunAdi();
+    public String kayitTuru() { return urunAdi().toUpperCase(java.util.Locale.ROOT); }
+    public double getDepoKapasitesi() { return depoKapasitesi; }
+    public void setDepoKapasitesi(double kapasite) { if(kapasite < stokLitresi || kapasite <= 0) throw new GecersizKayitException("Kapasite stoktan buyuk olmali."); depoKapasitesi=kapasite; }
     /** Ayni paket icindeki urun siniflarina temel stok metnini verir. */
     String temelStokBilgisi() { return getLitreFiyati() + " TL/L, stok " + getStokLitresi() + " L"; }
     /** Litre fiyatini verir. */ public double getLitreFiyati() { return litreFiyati; }
@@ -32,6 +40,7 @@ public abstract class Yakit implements StokTakipEdilebilir {
     }
     /** Depoya pozitif miktarda yakit ekler. */ @Override public void stokEkle(double litre) {
         if (litre <= 0) throw new GecersizKayitException("Eklenecek miktar pozitif olmali.");
+        if (stokLitresi + litre > depoKapasitesi) throw new GecersizKayitException("Depo kapasitesi asiliyor.");
         stokLitresi += litre;
     }
     /** Yakit bilgilerini verir. */ @Override public String toString() { return urunAdi() + " - " + temelStokBilgisi(); }
