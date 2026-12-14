@@ -65,10 +65,19 @@ public final class IstasyonMerkezi {
     private String alan(String s) { if(s.contains("|")||s.contains("\n")||s.contains("\r")) throw new IllegalArgumentException("| ve satir sonu kullanilamaz."); return s; }
     public String istasyonAdi(){return ISTASYON_ADI;}
     public YakitKarti kartBul(String no) { for(YakitKarti k:kartlar) if(k.getKartNo().equals(no)) return k; return null; }
-    public UyeHesabi uyeDogrula(String no,String parola) { UyeHesabi u=uyeler.get(no); return u!=null&&u.parolaDogruMu(parola)?u:null; }
+    public UyeHesabi uyeDogrula(String telefon,String parola) {
+        for (UyeHesabi uye : uyeler.values()) {
+            if (uye.getTelefon().equals(telefon.trim()) && uye.parolaDogruMu(parola)) return uye;
+        }
+        return null;
+    }
     public UyeHesabi yeniUyeOlustur(String ad,String soyad,String tel,String parola) {
+        tel=alan(tel.trim());
+        for (UyeHesabi uye : uyeler.values()) {
+            if (uye.getTelefon().equals(tel)) throw new IllegalArgumentException("Bu telefon numarasıyla daha önce üyelik açılmış.");
+        }
         String no="1000"; for(String k:uyeler.keySet()) try { no=String.valueOf(Math.max(Long.parseLong(no),Long.parseLong(k))); } catch(NumberFormatException ignored){} no=String.valueOf(Long.parseLong(no)+1);
-        UyeHesabi u=new UyeHesabi(no,alan(ad.trim())+" "+alan(soyad.trim()),alan(tel.trim()),alan(parola)); uyeler.put(no,u); kartlar.add(new YakitKarti(no,0)); kaydet(); return u;
+        UyeHesabi u=new UyeHesabi(no,alan(ad.trim())+" "+alan(soyad.trim()),tel,alan(parola)); uyeler.put(no,u); kartlar.add(new YakitKarti(no,0)); kaydet(); return u;
     }
     public YakitKarti uyeKartiGetir(UyeHesabi u){return u==null?null:kartBul(u.getKullaniciNo());}
     public void bakiyeYukle(String no,double tutar){if(tutar<=0)throw new IllegalArgumentException("Tutar pozitif olmali."); kartBul(no).bakiyeYukle(tutar); kaydet();}

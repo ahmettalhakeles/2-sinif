@@ -56,10 +56,10 @@ public class KonsolArayuzu {
         System.out.println("1) Üye girişi  2) Yeni üye oluştur  0) Ana menü");
         int secim = sayiOku("Seçim: ");
         if (secim == 1) {
-            String kullaniciNo = metinOkuMinimum("Kullanıcı numarası: ", 1);
+            String telefon = metinOkuMinimum("Telefon numarası: ", 1);
             String parola = sifreOku("Şifre: ");
-            UyeHesabi uye = merkez.uyeDogrula(kullaniciNo, parola);
-            if (uye == null) { System.out.println("Kullanıcı numarası veya şifre hatalı."); return; }
+            UyeHesabi uye = merkez.uyeDogrula(telefon, parola);
+            if (uye == null) { System.out.println("Telefon numarası veya şifre hatalı."); return; }
             uyeMenusu(uye);
         } else if (secim == 2) {
             yeniUyeKaydi();
@@ -76,7 +76,7 @@ public class KonsolArayuzu {
             String telefon = metinOkuMinimum("Telefon numarası: ", 1);
             String parola = sifreOku("Şifre (en az 4 karakter): ");
             UyeHesabi uye = merkez.yeniUyeOlustur(ad, soyad, telefon, parola);
-            System.out.println("Üyelik oluşturuldu. Kullanıcı numaranız: " + uye.getKullaniciNo());
+            System.out.println("Üyelik oluşturuldu. Giriş için telefon numaranızı kullanın. Üye numaranız: " + uye.getKullaniciNo());
             uyeMenusu(uye);
         } catch (RuntimeException hata) {
             System.out.println("Üyelik oluşturulamadı: " + hata.getMessage());
