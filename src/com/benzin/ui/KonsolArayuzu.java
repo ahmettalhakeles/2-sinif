@@ -39,7 +39,7 @@ public class KonsolArayuzu {
                     System.out.println("1, 2 veya 0 secin.");
             }
         } while (calisiyor);
-        System.out.println("Program kapatildi. Veriler data/istasyon.txt dosyasinda saklandi.");
+        System.out.println("Program kapatıldı.");
     }
 
     /** Ana menude musteri ve isletmeci rollerini gosterir. */
@@ -103,15 +103,9 @@ public class KonsolArayuzu {
         }
     }
 
-    /** Plaka ve yakıt miktarını alıp araç depo kapasitesini aşmadan satış yapar. */
+    /** Plaka ve yakıt miktarını alıp satış işlemini başlatır. */
     private void yakitAl(YakitKarti kart) {
-        String plaka;
-        try {
-            plaka=merkez.plakaKontrolEt(metinOku("Araç plakası (örnek 05abh3000 veya 35RT40): "));
-        } catch (IllegalArgumentException hata) {
-            System.out.println("Plaka hatali: " + hata.getMessage());
-            return;
-        }
+        String plaka = merkez.plakaKontrolEt(metinOku("Araç plakası: "));
         System.out.println("Plaka: " + plaka);
         System.out.println("Kart bakiyesi: " + Formatlayici.para(kart.getBakiye()));
         System.out.println("\nGüncel yakıt türleri ve litre fiyatları:");
@@ -119,9 +113,6 @@ public class KonsolArayuzu {
         String tur=yakitTuruSec();
         if(tur==null) return;
         try {
-            double kalanDepo = merkez.aracDeposuKalanKapasitesi(plaka);
-            System.out.println("Depoda kalan kapasite: " + Formatlayici.litre(kalanDepo)
-                    + " (araç 50 L kapasiteli ve istasyona 5 L yakıtla gelir).");
             double miktar = pozitifSayiOku("Alınacak yakıt (litre): ");
             Satis satis=merkez.satisBaslat(kart.getKartNo(), plaka, tur, miktar);
             fisiYazdir(satis);

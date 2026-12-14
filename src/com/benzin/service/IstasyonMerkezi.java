@@ -9,7 +9,6 @@ import java.util.*;
 /** Uye, yakit ve satis kayitlarini yonetir. */
 public final class IstasyonMerkezi {
     public static final String ISTASYON_ADI = "Anadolu Yakit Istasyonu";
-    public static final double DEMO_DEPO_KAPASITESI = 50, ISTASYONA_GELIS_YAKITI = 5;
     private static final String DOSYA = "data" + File.separator + "istasyon.txt";
     private static final String ORNEK_DOSYA;
     static { ORNEK_DOSYA = "src" + File.separator + "com" + File.separator + "benzin" + File.separator + "util" + File.separator + "istasyon-ornek.txt"; }
@@ -85,14 +84,19 @@ public final class IstasyonMerkezi {
     public List<Yakit> yakitlariGetir(){return new ArrayList<>(yakitlar.values());}
     public List<Satis> satislariGetir(){return satisDeposu.listele();}
     public List<UyeHesabi> uyeHesaplariniGetir(){return new ArrayList<>(uyeler.values());}
-    public double aracDeposuKalanKapasitesi(String p){plakaKontrolEt(p);return DEMO_DEPO_KAPASITESI-ISTASYONA_GELIS_YAKITI;}
     public Satis satisBaslat(String no,String plaka,String tur,double litre) throws StokYetersizException {
-        YakitKarti k=kartBul(no); Yakit y=yakitBul(tur); if(k==null||y==null)throw new IllegalArgumentException("Kart veya yakit bulunamadi.");
+        YakitKarti k=kartBul(no);
+        if(k==null) throw new IllegalArgumentException("Kart bulunamadi.");
+        Yakit y=yakitBul(tur);
+        if(y==null) throw new IllegalArgumentException("Yakit bulunamadi.");
         String p=plakaKontrolEt(plaka); if(litre<=0||litre>45)throw new IllegalArgumentException("Litre 0-45 araliginda olmali."); if(y.getStokLitresi()<litre)throw new StokYetersizException("Stok yetersiz.");
         double tutar=paraYuvarla(litre*y.getLitreFiyati()); if(k.getBakiye()<tutar)throw new YetersizBakiyeException("Bakiye yetersiz.");
         k.odemeYap(tutar); y.stokDus(litre); Satis s=new Satis("S"+System.currentTimeMillis(),new Date(),p,tur.toUpperCase(Locale.ROOT),litre,y.getLitreFiyati(),no); satisDeposu.ekle(s); kaydet(); return s;
     }
-    public String plakaKontrolEt(String p){if(p==null)throw new IllegalArgumentException("Plaka bos olamaz.");String s=p.replaceAll("\\s+","").toUpperCase(Locale.ROOT);if(!s.matches("(0[1-9]|[1-7][0-9]|8[01])[A-Z]{1,3}[0-9]{2,5}"))throw new IllegalArgumentException("Plaka hatali.");return s;}
+    public String plakaKontrolEt(String p) {
+        if (p == null || p.isBlank()) throw new IllegalArgumentException("Plaka bos olamaz.");
+        return p.trim();
+    }
     public void fiyatGuncelle(String t,double f){yakitBul(t).setLitreFiyati(f);kaydet();}
     public void stokEkle(String t,double l){yakitBul(t).stokEkle(l);kaydet();}
     public static double paraYuvarla(double x){return Math.round(x*100)/100.0;}
