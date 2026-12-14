@@ -1,4 +1,4 @@
-package com.benzin.model;
+package akaryakitistasyonu.satisislemleri;
 import java.util.*;
 /** Islem kayitlarini tutan basit generic depo. */
 public class Depo<T extends Islem> {

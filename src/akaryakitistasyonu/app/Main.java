@@ -1,7 +1,7 @@
-package com.benzin.app;
+package akaryakitistasyonu.app;
 
-import com.benzin.service.IstasyonMerkezi;
-import com.benzin.ui.KonsolArayuzu;
+import akaryakitistasyonu.dosyaokuyaz.IstasyonMerkezi;
+import akaryakitistasyonu.arayuz.KonsolArayuzu;
 
 /** Programin giris sinifidir ve konsol arayuzunu baslatir. */
 public final class Main {

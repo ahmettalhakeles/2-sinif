@@ -1,4 +1,4 @@
-package com.benzin.util;
+package akaryakitistasyonu.dosya;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;

@@ -1,11 +1,11 @@
-package com.benzin.model;
+package akaryakitistasyonu.uyeislemleri;
 
 /** Sisteme kayitli bir kullanicinin temel bilgilerini tutar. */
 public class UyeHesabi {
-    private String kullaniciNo;
-    private String adSoyad;
-    private String telefon;
-    private String parola;
+    private final String kullaniciNo;
+    private final String adSoyad;
+    private final String telefon;
+    private final String parola;
 
     public UyeHesabi(String kullaniciNo, String adSoyad, String telefon, String parola) {
         this.kullaniciNo = kullaniciNo;
@@ -18,8 +18,19 @@ public class UyeHesabi {
         return girilenParola != null && parola.equals(girilenParola);
     }
 
-    public String getKullaniciNo() { return kullaniciNo; }
-    public String getAdSoyad() { return adSoyad; }
-    public String getTelefon() { return telefon; }
-    public String parolaGetir() { return parola; }
+    public String getKullaniciNo() {
+        return kullaniciNo;
+    }
+
+    public String getAdSoyad() {
+        return adSoyad;
+    }
+
+    public String getTelefon() {
+        return telefon;
+    }
+
+    public String parolaGetir() {
+        return parola;
+    }
 }

@@ -1,10 +1,12 @@
-package com.benzin.ui;
+package akaryakitistasyonu.arayuz;
 
-import com.benzin.exception.StokYetersizException;
-import com.benzin.exception.YetersizBakiyeException;
-import com.benzin.model.*;
-import com.benzin.service.IstasyonMerkezi;
-import com.benzin.util.Formatlayici;
+import akaryakitistasyonu.hatalar.StokYetersizException;
+import akaryakitistasyonu.hatalar.YetersizBakiyeException;
+import akaryakitistasyonu.yakitturleri.*;
+import akaryakitistasyonu.satisislemleri.*;
+import akaryakitistasyonu.uyeislemleri.*;
+import akaryakitistasyonu.dosyaokuyaz.IstasyonMerkezi;
+import akaryakitistasyonu.dosya.Formatlayici;
 
 import java.util.*;
 
@@ -121,8 +123,8 @@ public class KonsolArayuzu {
             System.out.println("Bakiye yetersiz: " + hata.getMessage());
         } catch (StokYetersizException | IllegalArgumentException hata) {
             System.out.println("Yakit alimi yapilamadi: " + hata.getMessage());
-        } catch (Exception hata) {
-            System.out.println("Beklenmeyen islem hatasi: " + hata.getMessage());
+        } catch (IllegalStateException hata) {
+            System.out.println("İşlem kaydedilemedi: " + hata.getMessage());
         } finally {
             System.out.println("Islem adimi tamamlandi.");
         }
@@ -269,7 +271,7 @@ public class KonsolArayuzu {
     }
     private void raporuGoster() {
         System.out.println("--- SATIŞ VE STOK RAPORU ---");
-        for (String satir : new com.benzin.service.RaporServisi(merkez.satislariGetir(), merkez.yakitlariGetir()).raporla()) System.out.println(satir);
+        for (String satir : new akaryakitistasyonu.dosyaokuyaz.RaporServisi(merkez.satislariGetir(), merkez.yakitlariGetir()).raporla()) System.out.println(satir);
     }
 
     /** Konsoldan sayi okur; sayisal olmayan girdiyi yeniden ister. */

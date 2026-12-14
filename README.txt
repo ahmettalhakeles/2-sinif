@@ -4,7 +4,7 @@ Gereksinim: JDK 17 veya yenisi. SQL Server ve JDBC gerekmez.
 
 IntelliJ IDEA ile:
 1. Proje klasorunu acin ve Maven projesini yukleyin.
-2. src/com/benzin/app/Main.java dosyasini calistirin.
+2. src/akaryakitistasyonu/app/Main.java dosyasini calistirin.
 
 Terminalde Maven varsa proje klasorunde mvn compile exec:java komutunu kullanin.
 

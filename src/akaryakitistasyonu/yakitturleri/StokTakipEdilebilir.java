@@ -1,4 +1,4 @@
-package com.benzin.model;
+package akaryakitistasyonu.yakitturleri;
 
 /** Stok bilgisini yonetmek icin gereken davranislari tanimlar. */
 public interface StokTakipEdilebilir {

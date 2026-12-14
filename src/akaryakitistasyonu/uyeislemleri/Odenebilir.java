@@ -1,4 +1,4 @@
-package com.benzin.model;
+package akaryakitistasyonu.uyeislemleri;
 
 /** Bakiye ile odeme yapabilen kart davranisini tanimlar. */
 public interface Odenebilir {
