@@ -332,7 +332,8 @@ public final class IstasyonMerkezi {
 
         kart.odemeYap(tutar);
         yakit.stokDus(litre);
-        Satis satis = new Satis("S" + System.currentTimeMillis(), new Date(),
+        String fisNo = String.valueOf(satisDeposu.listele().size() + 1);
+        Satis satis = new Satis(fisNo, new Date(),
                 gecerliPlaka, tur.toUpperCase(Locale.ROOT), litre,
                 yakit.getLitreFiyati(), kartNo);
         satisDeposu.ekle(satis);
@@ -344,7 +345,7 @@ public final class IstasyonMerkezi {
         if (plaka == null || plaka.isBlank()) {
             throw new IllegalArgumentException("Plaka boş olamaz.");
         }
-        return plaka.trim();
+        return plaka.trim().toUpperCase(Locale.forLanguageTag("tr-TR"));
     }
 
     public void fiyatGuncelle(String tur, double yeniFiyat) {
