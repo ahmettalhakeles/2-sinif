@@ -4,6 +4,8 @@ import akaryakitistasyonu.hatalar.StokYetersizException;
 import akaryakitistasyonu.hatalar.YetersizBakiyeException;
 import akaryakitistasyonu.yakitturleri.Benzin;
 import akaryakitistasyonu.satisislemleri.Depo;
+import akaryakitistasyonu.satisislemleri.BakiyeYukleme;
+import akaryakitistasyonu.satisislemleri.Islem;
 import akaryakitistasyonu.yakitturleri.Dizel;
 import akaryakitistasyonu.yakitturleri.Lpg;
 import akaryakitistasyonu.satisislemleri.Satis;
@@ -17,6 +19,7 @@ import java.io.FileNotFoundException;
 import java.io.FileWriter;
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Date;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -34,18 +37,30 @@ public final class IstasyonMerkezi {
     private static final String ORNEK_DOSYA = "src" + File.separator
             + "akaryakitistasyonu" + File.separator + "dosya" + File.separator
             + "istasyon-ornek.txt";
+    private static final Map<Character, String> YAKIT_KODLARI;
+
+    /** Yakıt kodlarını uygulama başında hazırlar. */
+    static {
+        Map<Character, String> kodlar = new LinkedHashMap<>();
+        kodlar.put('B', "BENZIN");
+        kodlar.put('D', "DIZEL");
+        kodlar.put('L', "LPG");
+        YAKIT_KODLARI = Collections.unmodifiableMap(kodlar);
+    }
 
     private static IstasyonMerkezi instance;
 
     private final Map<String, Yakit> yakitlar = new LinkedHashMap<>();
     private final Map<String, UyeHesabi> uyeler = new HashMap<>();
     private final Set<YakitKarti> kartlar = new HashSet<>();
-    private final Depo<Satis> satisDeposu = new Depo<>();
+    private final Depo<Islem> islemDeposu = new Depo<>();
 
+    /** Tek istasyon nesnesini oluşturup mevcut kayıtları yükler. */
     private IstasyonMerkezi() {
         dosyayiYukle();
     }
 
+    /** Uygulamadaki tek istasyon yöneticisini verir. */
     public static synchronized IstasyonMerkezi getInstance() {
         if (instance == null) {
             instance = new IstasyonMerkezi();
@@ -53,6 +68,7 @@ public final class IstasyonMerkezi {
         return instance;
     }
 
+    /** Veri dosyasını açar, bulunmadığında örnek kayıtları başlangıç olarak kopyalar. */
     private void dosyayiYukle() {
         File veriDosyasi = new File(VERI_DOSYASI);
         if (!veriDosyasi.exists()) {
@@ -85,6 +101,7 @@ public final class IstasyonMerkezi {
         }
     }
 
+    /** İlk çalıştırmada örnek veri dosyasını çalışma verisi olarak kopyalar. */
     private void ornekDosyadanKopyala(File veriDosyasi) {
         File klasor = veriDosyasi.getParentFile();
         if (klasor != null && !klasor.exists() && !klasor.mkdirs()) {
@@ -103,16 +120,24 @@ public final class IstasyonMerkezi {
         }
     }
 
+    /** Tür etiketine göre bir veri satırını ilgili modele dönüştürür. */
     private void kaydiOku(String[] alanlar) {
+        for (int i = 0; i < alanlar.length; i++) {
+            if (alanlar[i] == null) {
+                throw new IllegalArgumentException("Kayıt alanı null olamaz.");
+            }
+        }
         switch (alanlar[0]) {
             case "YAKIT" -> yakitKaydiniOku(alanlar);
             case "UYE" -> uyeKaydiniOku(alanlar);
             case "SATIS" -> satisKaydiniOku(alanlar);
+            case "BAKIYE" -> bakiyeKaydiniOku(alanlar);
             default -> throw new IllegalArgumentException(
                     "Bilinmeyen kayıt türü: " + alanlar[0]);
         }
     }
 
+    /** Bir yakıt satırını doğrular ve yakıt haritasına ekler. */
     private void yakitKaydiniOku(String[] alanlar) {
         if (alanlar.length != 5) {
             throw new IllegalArgumentException("YAKIT kaydında 5 alan olmalı.");
@@ -125,6 +150,7 @@ public final class IstasyonMerkezi {
         yakitlar.put(tur, yakitOlustur(tur, fiyat, stok, kapasite));
     }
 
+    /** Üye satırından hesap ve kart oluşturur. */
     private void uyeKaydiniOku(String[] alanlar) {
         if (alanlar.length != 7) {
             throw new IllegalArgumentException("UYE kaydında 7 alan olmalı.");
@@ -140,6 +166,7 @@ public final class IstasyonMerkezi {
         uyeler.put(uyeNo, new UyeHesabi(uyeNo, adSoyad, telefon, parola));
     }
 
+    /** Satış satırını işlem geçmişine ekler. */
     private void satisKaydiniOku(String[] alanlar) {
         if (alanlar.length != 8) {
             throw new IllegalArgumentException("SATIS kaydında 8 alan olmalı.");
@@ -153,10 +180,23 @@ public final class IstasyonMerkezi {
         double litreFiyati = Double.parseDouble(alanlar[6]);
         String kartNo = alanlar[7];
 
-        satisDeposu.ekle(new Satis(islemNo, tarih, plaka, yakitTuru,
+        islemDeposu.ekle(new Satis(islemNo, tarih, plaka, yakitTuru,
                 litre, litreFiyati, kartNo));
     }
 
+    /** Bakiye geçmişini yükler, kart bakiyesini ikinci kez değiştirmez. */
+    private void bakiyeKaydiniOku(String[] alanlar) {
+        if (alanlar.length != 5) {
+            throw new IllegalArgumentException("BAKIYE kaydında 5 alan olmalı.");
+        }
+        String islemNo = alanlar[1];
+        Date tarih = new Date(Long.parseLong(alanlar[2]));
+        double tutar = Double.parseDouble(alanlar[3]);
+        String kartNo = alanlar[4];
+        islemDeposu.ekle(new BakiyeYukleme(islemNo, tarih, tutar, kartNo));
+    }
+
+    /** Kayıt türüne uygun somut yakıt nesnesini oluşturur. */
     private Yakit yakitOlustur(String tur, double fiyat, double stok, double kapasite) {
         return switch (tur) {
             case "BENZIN" -> new Benzin(fiyat, stok, kapasite);
@@ -166,6 +206,7 @@ public final class IstasyonMerkezi {
         };
     }
 
+    /** Yakıt, üye ve bütün işlem kayıtlarını veri dosyasına yazar. */
     private void kaydet() {
         File klasor = new File("data");
         if (!klasor.exists() && !klasor.mkdirs()) {
@@ -189,11 +230,17 @@ public final class IstasyonMerkezi {
                 yazici.newLine();
             }
 
-            for (Satis satis : satisDeposu.listele()) {
-                yazici.write("SATIS|" + satis.getIslemNo() + "|" + satis.getTarih().getTime()
-                        + "|" + alan(satis.getPlaka()) + "|" + satis.getYakitTuru()
-                        + "|" + satis.getLitre() + "|" + satis.getLitreFiyati()
-                        + "|" + satis.getKartNo());
+            for (Islem islem : islemDeposu.listele()) {
+                if (islem instanceof Satis satis) {
+                    yazici.write("SATIS|" + satis.getIslemNo() + "|" + satis.getTarih().getTime()
+                            + "|" + alan(satis.getPlaka()) + "|" + satis.getYakitTuru()
+                            + "|" + satis.getLitre() + "|" + satis.getLitreFiyati()
+                            + "|" + satis.getKartNo());
+                } else if (islem instanceof BakiyeYukleme yukleme) {
+                    yazici.write("BAKIYE|" + yukleme.getIslemNo() + "|"
+                            + yukleme.getTarih().getTime() + "|" + yukleme.getTutar()
+                            + "|" + alan(yukleme.getKartNo()));
+                }
                 yazici.newLine();
             }
         } catch (IOException hata) {
@@ -202,6 +249,7 @@ public final class IstasyonMerkezi {
         }
     }
 
+    /** Ayraç veya satır sonu içeren değerlerin dosya satırını bozmasını önler. */
     private String alan(String deger) {
         if (deger.contains("|") || deger.contains("\n") || deger.contains("\r")) {
             throw new IllegalArgumentException("Alanlarda | işareti veya satır sonu kullanılamaz.");
@@ -209,10 +257,12 @@ public final class IstasyonMerkezi {
         return deger;
     }
 
+    /** İstasyonun görünen adını verir. */
     public String istasyonAdi() {
         return ISTASYON_ADI;
     }
 
+    /** Kart numarasına göre kartı bulur; bulunamazsa null verir. */
     public YakitKarti kartBul(String kartNo) {
         if (kartNo == null) {
             return null;
@@ -225,6 +275,7 @@ public final class IstasyonMerkezi {
         return null;
     }
 
+    /** Telefon ve parola ile üyeyi doğrular. */
     public UyeHesabi uyeDogrula(String telefon, String parola) {
         if (telefon == null) {
             return null;
@@ -237,6 +288,7 @@ public final class IstasyonMerkezi {
         return null;
     }
 
+    /** Yeni üye ve kart oluşturup ilk verileri dosyaya kaydeder. */
     public UyeHesabi yeniUyeOlustur(String ad, String soyad, String telefon, String parola) {
         String temizAd = alan(ad.trim());
         String temizSoyad = alan(soyad.trim());
@@ -258,6 +310,7 @@ public final class IstasyonMerkezi {
         return uye;
     }
 
+    /** Mevcut kullanıcı numaralarından sonraki sıra numarasını üretir. */
     private String yeniUyeNumarasi() {
         long enBuyukNo = 1000;
         for (String uyeNo : uyeler.keySet()) {
@@ -270,6 +323,7 @@ public final class IstasyonMerkezi {
         return String.valueOf(enBuyukNo + 1);
     }
 
+    /** Üyenin yakıt kartını verir. */
     public YakitKarti uyeKartiGetir(UyeHesabi uye) {
         if (uye == null) {
             return null;
@@ -277,15 +331,19 @@ public final class IstasyonMerkezi {
         return kartBul(uye.getKullaniciNo());
     }
 
+    /** Kart bakiyesini artırır ve yüklemeyi işlem geçmişine kaydeder. */
     public void bakiyeYukle(String kartNo, double tutar) {
         YakitKarti kart = kartBul(kartNo);
         if (kart == null) {
             throw new IllegalArgumentException("Kart bulunamadı.");
         }
         kart.bakiyeYukle(tutar);
+        String islemNo = String.valueOf(islemDeposu.listele().size() + 1);
+        islemDeposu.ekle(new BakiyeYukleme(islemNo, new Date(), tutar, kartNo));
         kaydet();
     }
 
+    /** Tür adına göre yakıtı bulur. */
     public Yakit yakitBul(String tur) {
         if (tur == null) {
             return null;
@@ -293,18 +351,63 @@ public final class IstasyonMerkezi {
         return yakitlar.get(tur.toUpperCase(Locale.ROOT));
     }
 
+    /** Yakıt kodunu dosya kayıt türüne çevirir. */
+    public static String yakitTuruGetir(char kod) {
+        return YAKIT_KODLARI.get(Character.toUpperCase(kod));
+    }
+
+    /** Dosya kayıt türünün tek harfli yakıt kodunu verir. */
+    public static char yakitKoduGetir(String tur) {
+        if (tur == null) {
+            throw new IllegalArgumentException("Yakıt türü boş olamaz.");
+        }
+        for (Map.Entry<Character, String> kayit : YAKIT_KODLARI.entrySet()) {
+            if (kayit.getValue().equalsIgnoreCase(tur.trim())) {
+                return kayit.getKey();
+            }
+        }
+        throw new IllegalArgumentException("Bilinmeyen yakıt türü: " + tur);
+    }
+
+    /** Yakıt kayıtlarının değiştirilemeyen bir kopyasını verir. */
     public List<Yakit> yakitlariGetir() {
         return new ArrayList<>(yakitlar.values());
     }
 
+    /** Satış işlem geçmişinin kopyasını verir. */
     public List<Satis> satislariGetir() {
-        return satisDeposu.listele();
+        List<Satis> satislar = new ArrayList<>();
+        for (Islem islem : islemDeposu.listele()) {
+            if (islem instanceof Satis satis) {
+                satislar.add(satis);
+            }
+        }
+        return satislar;
     }
 
+    /** Belirtilen karta ait satışları verir. */
+    public List<Satis> satislariGetir(String kartNo) {
+        List<Satis> satislar = new ArrayList<>();
+        for (Satis satis : satislariGetir()) {
+            if (kartNo != null && satis.getKartNo().equals(kartNo)) {
+                satislar.add(satis);
+            }
+        }
+        return satislar;
+    }
+
+    /** Satış ve bakiye yükleme kayıtlarını işlem listesi olarak verir. */
+    /** Satış ve bakiye yükleme kayıtlarının kopyasını verir. */
+    public List<Islem> islemleriGetir() {
+        return islemDeposu.listele();
+    }
+
+    /** Üye hesaplarının listesini verir. */
     public List<UyeHesabi> uyeHesaplariniGetir() {
         return new ArrayList<>(uyeler.values());
     }
 
+    /** Kart, yakıt ve stok koşulları uygunsa yeni yakıt satışı yapar. */
     public Satis satisBaslat(String kartNo, String plaka, String tur, double litre)
             throws StokYetersizException {
         YakitKarti kart = kartBul(kartNo);
@@ -332,15 +435,16 @@ public final class IstasyonMerkezi {
 
         kart.odemeYap(tutar);
         yakit.stokDus(litre);
-        String fisNo = String.valueOf(satisDeposu.listele().size() + 1);
+        String fisNo = String.valueOf(islemDeposu.listele().size() + 1);
         Satis satis = new Satis(fisNo, new Date(),
                 gecerliPlaka, tur.toUpperCase(Locale.ROOT), litre,
                 yakit.getLitreFiyati(), kartNo);
-        satisDeposu.ekle(satis);
+        islemDeposu.ekle(satis);
         kaydet();
         return satis;
     }
 
+    /** Plakayı doğrular ve büyük harfli biçimde döndürür. */
     public String plakaKontrolEt(String plaka) {
         if (plaka == null || plaka.isBlank()) {
             throw new IllegalArgumentException("Plaka boş olamaz.");
@@ -348,25 +452,47 @@ public final class IstasyonMerkezi {
         return plaka.trim().toUpperCase(Locale.forLanguageTag("tr-TR"));
     }
 
+    /** Yakıt türü adına göre fiyatı günceller. */
     public void fiyatGuncelle(String tur, double yeniFiyat) {
         Yakit yakit = yakitBul(tur);
         if (yakit == null) {
             throw new IllegalArgumentException("Yakıt türü bulunamadı.");
         }
+        fiyatGuncelle(yakit, yeniFiyat);
+    }
+
+    /** Yakıt nesnesi üzerinden litre fiyatını günceller. */
+    public void fiyatGuncelle(Yakit yakit, double yeniFiyat) {
+        if (yakit == null || yakitlar.get(yakit.kayitTuru()) != yakit) {
+            throw new IllegalArgumentException("Yakıt istasyonda kayıtlı değil.");
+        }
         yakit.setLitreFiyati(yeniFiyat);
+        Yakit guncelYakit = yakitOlustur(yakit.kayitTuru(), yakit.getLitreFiyati(),
+                yakit.getStokLitresi(), yakit.getDepoKapasitesi());
+        yakitlar.replace(yakit.kayitTuru(), guncelYakit);
         kaydet();
     }
 
+    /** Yakıt türü adına göre depoya stok ekler. */
     public void stokEkle(String tur, double litre) {
         Yakit yakit = yakitBul(tur);
         if (yakit == null) {
             throw new IllegalArgumentException("Yakıt türü bulunamadı.");
         }
+        stokEkle(yakit, litre);
+    }
+
+    /** Yakıt nesnesi üzerinden depoya miktar ekler. */
+    public void stokEkle(Yakit yakit, double litre) {
+        if (yakit == null || yakitlar.get(yakit.kayitTuru()) != yakit) {
+            throw new IllegalArgumentException("Yakıt istasyonda kayıtlı değil.");
+        }
         yakit.stokEkle(litre);
         kaydet();
     }
 
-    public static double paraYuvarla(double tutar) {
+    /** Satış ve rapor servisinin aynı paket içindeki yuvarlama yardımcısıdır. */
+    static double paraYuvarla(double tutar) {
         return Math.round(tutar * 100) / 100.0;
     }
 }

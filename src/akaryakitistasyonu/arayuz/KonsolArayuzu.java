@@ -2,6 +2,7 @@ package akaryakitistasyonu.arayuz;
 
 import akaryakitistasyonu.hatalar.StokYetersizException;
 import akaryakitistasyonu.hatalar.YetersizBakiyeException;
+import akaryakitistasyonu.hatalar.GecersizKayitException;
 import akaryakitistasyonu.yakitturleri.*;
 import akaryakitistasyonu.satisislemleri.*;
 import akaryakitistasyonu.uyeislemleri.*;
@@ -92,7 +93,8 @@ public class KonsolArayuzu {
         boolean menuAcik = true;
         while (menuAcik) {
             System.out.println("\n--- ÜYE MENÜSÜ: " + uye.getAdSoyad() + " ---");
-            System.out.println("Bakiye: " + Formatlayici.para(kart.getBakiye()));
+            Odenebilir odemeAraci = kart;
+            System.out.println("Bakiye: " + Formatlayici.para(odemeAraci.bakiyeGetir()));
             System.out.println("1) Yakıt al  2) Bakiye yükle  3) Satışlarım  0) Çıkış");
             int secim = sayiOku("Seçim: ");
             switch (secim) {
@@ -111,8 +113,24 @@ public class KonsolArayuzu {
         System.out.println("Plaka: " + plaka);
         System.out.println("Kart bakiyesi: " + Formatlayici.para(kart.getBakiye()));
         System.out.println("\nGüncel yakıt türleri ve litre fiyatları:");
-        fiyatlariGoster();
-        String tur=yakitTuruSec();
+        List<Yakit> satisaUygunYakitlar = merkez.yakitlariGetir();
+        satisaUygunYakitlar.removeIf(yakit -> yakit.getStokLitresi() <= 0);
+        if (satisaUygunYakitlar.isEmpty()) {
+            System.out.println("Satışa uygun yakıt kalmadı.");
+            return;
+        }
+        System.out.println("Stokta bulunan yakıt türleri:");
+        for (int i = 0; i < satisaUygunYakitlar.size(); i++) {
+            Yakit yakit = satisaUygunYakitlar.get(i);
+            System.out.println((i + 1) + ") " + yakit.urunAdi() + " (" + yakit.getYakitKodu()
+                    + ") - " + Formatlayici.para(yakit.getLitreFiyati()) + " / litre");
+        }
+        int yakitSecimi = sayiOku("Yakıt seçimi: ");
+        if (yakitSecimi < 1 || yakitSecimi > satisaUygunYakitlar.size()) {
+            System.out.println("Geçersiz yakıt seçimi.");
+            return;
+        }
+        String tur = satisaUygunYakitlar.get(yakitSecimi - 1).kayitTuru();
         if(tur==null) return;
         try {
             double miktar = pozitifSayiOku("Alınacak yakıt (litre): ");
@@ -125,6 +143,8 @@ public class KonsolArayuzu {
             System.out.println("Yakit alimi yapilamadi: " + hata.getMessage());
         } catch (IllegalStateException hata) {
             System.out.println("İşlem kaydedilemedi: " + hata.getMessage());
+        } catch (RuntimeException hata) {
+            System.out.println("Beklenmeyen satış hatası: " + hata.getMessage());
         } finally {
             System.out.println("Islem adimi tamamlandi.");
         }
@@ -142,9 +162,9 @@ public class KonsolArayuzu {
             System.out.println("Bakiye yüklenemedi: " + hata.getMessage());
         }
     }
+    /** Giriş yapan üyenin yalnızca kendi satışlarını listeler. */
     private void uyeSatislariniGoster(String kartNo) {
-        List<Satis> liste=new ArrayList<>();
-        for(Satis satis:merkez.satislariGetir()) if(satis.getKartNo().equals(kartNo)) liste.add(satis);
+        List<Satis> liste = merkez.satislariGetir(kartNo);
         Depo.yazdir(liste);
         if(liste.isEmpty()) System.out.println("Henüz satışınız yok.");
     }
@@ -166,13 +186,17 @@ public class KonsolArayuzu {
     private String yakitTuruSec() {
         System.out.println("Yakit turu: 1) Benzin  2) Dizel  3) LPG  0) Iptal");
         int secim=sayiOku("Secim: ");
-        switch(secim) {
-            case 1: return "BENZIN";
-            case 2: return "DIZEL";
-            case 3: return "LPG";
-            case 0: return null;
-            default: System.out.println("Gecersiz yakit turu."); return null;
+        char kod = switch (secim) {
+            case 1 -> 'B';
+            case 2 -> 'D';
+            case 3 -> 'L';
+            default -> '\0';
+        };
+        if (kod == '\0') {
+            if (secim != 0) System.out.println("Gecersiz yakit turu.");
+            return null;
         }
+        return IstasyonMerkezi.yakitTuruGetir(kod);
     }
 
     /** Istasyon adini ve satis bilgilerinin ozetini fis biciminde yazar. */
@@ -197,6 +221,7 @@ public class KonsolArayuzu {
             System.out.println("1) Satış geçmişi ve sıralama  2) Depo stokları");
             System.out.println("3) Yakıt fiyatı güncelle  4) Depoya yakıt ekle");
             System.out.println("5) Kullanıcıları göster  6) Yakıt fiyatları  7) Satış ve stok raporu");
+            System.out.println("8) Son 7 gün işlem raporu");
             System.out.println("0) Ana menu");
             int secim=sayiOku("Secim: ");
             switch(secim) {
@@ -207,6 +232,7 @@ public class KonsolArayuzu {
                 case 5: kullanicilariGoster(); break;
                 case 6: fiyatlariGoster(); break;
                 case 7: raporuGoster(); break;
+                case 8: sonYediGunRaporuGoster(); break;
                 case 0: menuAcik=false; break;
                 default: System.out.println("Gecersiz secim.");
             }
@@ -220,6 +246,8 @@ public class KonsolArayuzu {
         try {
             merkez.fiyatGuncelle(tur, pozitifSayiOku("Yeni litre fiyati (TL): "));
             System.out.println("Fiyat guncellendi: " + merkez.yakitBul(tur));
+        } catch (GecersizKayitException hata) {
+            System.out.println("Geçersiz fiyat: " + hata.getMessage());
         } catch (RuntimeException hata) { System.out.println("Fiyat guncellenemedi: " + hata.getMessage()); }
     }
 
@@ -237,13 +265,19 @@ public class KonsolArayuzu {
     private void stoklariGoster() {
         System.out.println("\n--- DEPO DURUMU ---");
         for (Yakit yakit : merkez.yakitlariGetir()) {
-            System.out.printf(Locale.forLanguageTag("tr-TR"), "%s: %.2f L kaldi | Fiyat %.2f TL/L%n", yakit.urunAdi(), yakit.getStokLitresi(), yakit.getLitreFiyati());
+            StokTakipEdilebilir stokTakibi = yakit;
+            System.out.printf(Locale.forLanguageTag("tr-TR"), "%s: %.2f L kaldi | Fiyat %.2f TL/L%n", yakit.urunAdi(), stokTakibi.getStokLitresi(), yakit.getLitreFiyati());
         }
     }
 
     /** Yakittaki guncel litre fiyatlarini listeler. */
     private void fiyatlariGoster() {
-        for(Yakit yakit:merkez.yakitlariGetir()) System.out.println(yakit.urunAdi()+": "+Formatlayici.para(yakit.getLitreFiyati())+" / litre");
+        List<Yakit> yakitlar = merkez.yakitlariGetir();
+        Collections.sort(yakitlar);
+        for (Yakit yakit : yakitlar) {
+            System.out.println(yakit.urunAdi() + ": "
+                    + Formatlayici.para(yakit.getLitreFiyati()) + " / litre");
+        }
     }
 
     /** Satislari gosterir; isletmeci rolunde tarih sirasi secilebilir. */
@@ -269,9 +303,24 @@ public class KonsolArayuzu {
                     + " | Telefon: " + kullanici.getTelefon());
         }
     }
+    /** Satış, bakiye yükleme ve stok raporunu konsola yazar. */
     private void raporuGoster() {
         System.out.println("--- SATIŞ VE STOK RAPORU ---");
-        for (String satir : new akaryakitistasyonu.dosyaokuyaz.RaporServisi(merkez.satislariGetir(), merkez.yakitlariGetir()).raporla()) System.out.println(satir);
+        for (String satir : new akaryakitistasyonu.dosyaokuyaz.RaporServisi(merkez.islemleriGetir(), merkez.yakitlariGetir()).raporla()) System.out.println(satir);
+    }
+
+    /** Son yedi günlük işlemleri seçilen ölçüte göre raporlar. */
+    private void sonYediGunRaporuGoster() {
+        System.out.println("Sıralama: 1) Tarih  2) Tutar  3) İşlem türü");
+        int siralama = sayiOku("Seçim: ");
+        try {
+            for (String satir : new akaryakitistasyonu.dosyaokuyaz.RaporServisi(
+                    merkez.islemleriGetir(), merkez.yakitlariGetir()).sonYediGunRaporu(siralama)) {
+                System.out.println(satir);
+            }
+        } catch (IllegalArgumentException hata) {
+            System.out.println("Geçersiz sıralama seçimi: " + hata.getMessage());
+        }
     }
 
     /** Konsoldan sayi okur; sayisal olmayan girdiyi yeniden ister. */
@@ -306,6 +355,7 @@ public class KonsolArayuzu {
         return metinOkuMinimum(mesaj, 1);
     }
 
+    /** Belirlenen en kısa uzunluğu sağlayan metni tekrar isteyerek okur. */
     private String metinOkuMinimum(String mesaj, int minimum) {
         while(true) {
             System.out.print(mesaj);
