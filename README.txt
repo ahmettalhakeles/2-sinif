@@ -5,13 +5,13 @@ gerekmez.
 
 IntelliJ IDEA ile:
 1. Proje klasörünü açıp Maven projesini yükleyin.
-2. src/akaryakitistasyonu/app/Main.java dosyasını çalıştırın.
+2. src/istasyon0/app/Main.java dosyasını çalıştırın.
 
 Terminalde proje klasöründe çalıştırma:
     mvn compile exec:java
 
 Uygulama ilk açılışta data/istasyon.txt dosyasını oluşturur. Örnek yakıt fiyatı
-ve stokları src/akaryakitistasyonu/dosya/istasyon-ornek.txt dosyasından alınır.
+ve stokları src/istasyon0/dosya/istasyon-ornek.txt dosyasından alınır.
 Üyelikler, satışlar, bakiye yüklemeleri, fiyat ve stok değişiklikleri veri
 dosyasına kaydedilir. | karakteri kayıt alanı ayıracı olduğundan üyelik
 alanlarında kullanılamaz.
